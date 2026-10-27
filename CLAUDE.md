@@ -39,7 +39,7 @@ text stays vague about the setting: no real places and no named consoles, games 
     the moving ones each frame; `_poseOf` is cached per frame; café seats are a per-frame map.
   - Left-facing sprites are mirrored at draw time with `setTransform`, not cached twice. Each villager keeps
     at most `SPRITE_CACHE_MAX` sprites; guests drop theirs when they leave.
-  - Land is built by the `buildLandSteps` generator a few ms per frame (`sharedLand(snow, season, budget)`),
+  - Land is built by the `buildLandSteps` generator a few ms per frame (`sharedLand(snow, look, budget)`),
     shared by all cards, with green and snowy variants both kept. `buildLand()` still builds it in one go.
   - The loop stops when the card is off screen (IntersectionObserver), disconnected or the tab is hidden; a
     loop id guards against duplicate loops. `_pace` drops to 10 fps if frames run long.
@@ -76,7 +76,7 @@ text stays vague about the setting: no real places and no named consoles, games 
    `KEYS`/`ANIM` keyframe animation tables, `buildVillager()` (+ `buildRider()` for the bicycle).
 4. **Animals:** `animalSprite()` (dog, cat, rabbit, squirrel, bird), `CAT_SPOTS`, `RABBIT_ZONES`,
    `TREE_BASES`, `birdSpot()`.
-5. **Foliage:** `seasonOf()`, `FOLIAGE` palettes, `paintClusters()`, spruce / ponderosa / aspen grove
+5. **Foliage:** `SEASON_LOOKS` / `seasonLook()` / `lookOf()` / `seasonOf()`, `FOLIAGE` palettes, `paintClusters()`, spruce / ponderosa / aspen grove
    (`makeTree(kind, …)`), `drawShrub(kind, …)`.
 6. **Scenery:** houses (`drawHouse`, `makeHouse` → per-house depth sprite), well, woodpile, `buildLand()`
    (terrain, mountains, hills, paths, plaza, pond, farm soil, ground decorations) which also returns
@@ -137,8 +137,23 @@ text stays vague about the setting: no real places and no named consoles, games 
   the rock on the shaded side; never a flat black line, it grabs the eye). Distant forest is drawn as tidy rows of
   conifer tips (`forestTex`) with a spiky top edge and a clean tundra band above, not random speckle. Layers stop at the next layer's top (trees count from the hill line, not their tips). Each layer
   gets more haze with distance; everything frosts when it snows.
-- Foliage: blue spruce, ponderosa pine, aspen groves; Gambel oak, rabbitbrush, juniper, wild rose, sagebrush. Seasons follow the real date (aspens gold in fall, bare in
-  winter, tawny winter grass); snow caps everything when it snows.
+- Foliage: blue spruce, ponderosa pine, aspen groves; Gambel oak, rabbitbrush, juniper, wild rose, sagebrush.
+  Snow caps everything when it snows (that's the weather; the seasons never put snow in the village).
+- Seasons: US calendar starts (Mar 20 / Jun 21 / Sep 22 / Dec 21, flipped south of the equator via
+  `LOOK_STARTS`), six looks in `SEASON_LOOKS` (`spring-early`, `spring-late`, `summer`, `fall-early`,
+  `fall-late`, `winter`) with `snowpack` (how far down the peaks are white; deepest in early spring),
+  `leaves` (litter 0-2), `bloom` (wildflowers 0-3), `bare` (deciduous leaves gone), `melt`, `blossom`. Art
+  functions take a look key or a plain season name (`lookOf()` maps either); land, trees and shrubs are
+  keyed by look, houses by snow + `decorOf()` (`bloom`, `bare`, `harvest` mums/pumpkins/corn shock,
+  `winter` evergreens/wreaths/balcony swags from December). Gambel oak is bare until May and holds dry
+  brown leaves in late fall; the pond freezes in winter; café umbrellas are furled ('winter'/'bare' decor).
+  Fallen leaves are baked into the ground (flat, nothing stands behind them).
+- Seasonal chores (`_seasonChore`, work mood; shovelling also in the morning): rake into `LEAF_SPOTS`
+  piles (`_piles`, per card, drawn through `_eventItems`), the kid leaps in full piles, fall-early harvest
+  (`v.harvested` → pumpkin crate to the tavern), firewood to every door, sowing in spring; with snowy land
+  shovelling at each house, the snowman at `SNOWMAN_AT` (`_snowman` 0-3, a block through `_eventBlocks`,
+  melts without snow) and snowballs (`_hits` land on the target). Falling leaves are capped particles
+  (`_fallingLeaves`). Chimneys smoke all day when it's cold; three birds hide in winter.
 - Moods: sleep, morning, work, meal, evening, party (travelling band, string lights, dancing), movie
   (screen rolls down, popcorn, seats on the tiers), gaming (retro games on the screen with wired
   controllers to a console on the deck, handhelds at the café), cozy (everyone indoors), away (backpacks and

@@ -853,6 +853,11 @@ const KEYS = {
   toss: [{ f: [2, -6] }, { f: [6, -3] }, { f: [7, 0] }, { f: [4, 3] }],
   announce: [{ f: [6, -5] }, { f: [7, -3] }],
   juggle: [{ f: [5, -2], b: [3, 1] }, { f: [5, 1], b: [3, -2] }],
+  // seasonal chores: shovel bites into the snow, lifts, tosses it aside, comes back
+  shovel: [
+    { f: [5, 4], b: [1, 2], dir: [0.45, 0.9] }, { f: [4, 1], b: [0, 0], dir: [0.85, 0.35], bob: 1 },
+    { f: [3, -3], b: [-1, -3], dir: [0.9, -0.45] }, { f: [5, 2], b: [1, 1], dir: [0.6, 0.8] },
+  ],
 };
 // pose -> [keyframe set, frames per second, playback order]
 const ANIM = {
@@ -877,15 +882,21 @@ const ANIM = {
   knock: ['knock', 4, [0, 1, 0, 1, 0, 0, 0, 0]], shrug: ['shrug', 1, [0]], paint: ['paint', 5, [0, 1, 2, 3]],
   trim: ['trim', 6, [0, 1]], prune: ['prune', 5, [0, 1]], crank: ['crank', 5, [0, 1, 2, 3]],
   toss: ['toss', 4, [0, 0, 1, 2, 3, 3]], announce: ['announce', 2, [0, 1]], juggle: ['juggle', 5, [0, 1]],
+  rake: ['sweep', 4, [0, 1, 2, 3, 2, 1]], shovel: ['shovel', 4, [0, 1, 2, 2, 3, 0]], sow: ['toss', 4, [0, 1, 2, 3]],
+  throw: ['toss', 4, [0, 0, 0, 1, 2, 3, 3, 3]], harvest: ['fetch', 3, [0, 1, 2, 3]], pat: ['cook', 4, [0, 1, 2, 3]],
 };
 const LIFT = { dance: [0, 2, 3, 2], kidplay: [0, 2, 3, 2], prune: [4, 4, 4, 4] };
 // Actions that simply play a pose of another name (event crews and onlookers).
 const ACTION_POSE = {
   build: 'setup', sell: 'chat', pitch: 'chat', browse: 'idle', admire: 'idle', chisel: 'sign', cheer: 'dance', hitch: 'setup',
   knock: 'knock', shrug: 'shrug', paint: 'paint', trim: 'trim', prune: 'prune', crank: 'crank', toss: 'toss', announce: 'announce', juggle: 'juggle',
+  rake: 'rake', shovel: 'shovel', sow: 'sow', throw: 'throw', harvest: 'harvest', snowman: 'pat', leap: 'kidplay',
 };
 // Tools held for a pose (by frame where it matters).
-const POSE_TOOL = { paint: () => 'brush', trim: () => 'shears', prune: () => 'shears', toss: (f) => (f < 2 ? 'ring' : null), juggle: () => 'balls' };
+const POSE_TOOL = {
+  paint: () => 'brush', trim: () => 'shears', prune: () => 'shears', toss: (f) => (f < 2 ? 'ring' : null), juggle: () => 'balls',
+  rake: () => 'rake', shovel: () => 'shovel', throw: (f) => (f < 2 ? 'snowball' : null), harvest: () => 'pumpkin',
+};
 
 // Shafted tools drawn along a direction: hoe blade, axe head or hammer head at the tip.
 function drawHafted(g, kind, [hx, hy], [dx, dy]) {
@@ -895,7 +906,9 @@ function drawHafted(g, kind, [hx, hy], [dx, dy]) {
   line(g, Math.round(hx - dx * 4), Math.round(hy - dy * 4), Math.round(tx), Math.round(ty), WOOD.m, 2);
   line(g, Math.round(hx - dx * 4), Math.round(hy - dy * 4), Math.round(tx - dx), Math.round(ty - dy), WOOD.l, 1);
   const at = (a, b) => [Math.round(tx + dx * a + px * b), Math.round(ty + dy * a + py * b)];
-  if (kind === 'hoe') {
+  if (kind === 'shovel') { // a flat square blade
+    for (let a = 0; a <= 4; a++) for (let b = -2; b <= 2; b++) { const [x, y] = at(a, b); P(g, x, y, 1, 1, b === -2 ? METAL.h : b === 2 ? METAL.d : METAL.m); }
+  } else if (kind === 'hoe') {
     for (let k = 0; k < 5; k++) { const [x, y] = at(0, k); P(g, x, y, 2, 2, k === 4 ? METAL.h : METAL.m); }
   } else if (kind === 'axe') {
     for (let a = -3; a <= 0; a++) for (let b = -1; b <= 4; b++) { const [x, y] = at(a, b); P(g, x, y, 1, 1, b === 4 ? METAL.h : b < 0 ? METAL.d : METAL.m); }
@@ -1195,6 +1208,17 @@ function drawTool(g, tool, hx, hy, frame, tt, tb) {
       line(g, hx - 3, hy - 7, hx + 5, FY - 4, WOOD.m, 2);
       for (let i = 0; i < 4; i++) P(g, hx + 3 - i + (frame % 2), FY - 3 + i, 6 + 2 * i, 1, i % 2 ? '#c8a050' : '#e0c070');
       break;
+    case 'rake': // long handle down to a toothed head on the ground
+      line(g, hx - 3, hy - 7, hx + 6, FY - 2, WOOD.m, 2); line(g, hx - 3, hy - 7, hx + 5, FY - 2, WOOD.l, 1);
+      P(g, hx + 3 + (frame % 2), FY - 2, 7, 1, METAL.m);
+      for (let i = 0; i < 4; i++) P(g, hx + 3 + (frame % 2) + i * 2, FY - 1, 1, 2, METAL.d);
+      break;
+    case 'snowball':
+      P(g, hx - 1, hy - 2, 3, 3, '#f4f8ff'); P(g, hx + 1, hy, 1, 1, '#c4d4e8');
+      break;
+    case 'pumpkin':
+      P(g, hx - 2, hy, 6, 4, '#e07a28'); P(g, hx - 2, hy, 6, 1, '#f8a040'); P(g, hx, hy, 1, 4, '#b85a18'); P(g, hx, hy - 2, 1, 2, '#4a6a28');
+      break;
     case 'bucket':
       line(g, hx - 2, hy + 1, hx, hy - 1, '#5a5a66', 1); line(g, hx, hy - 1, hx + 4, hy + 1, '#5a5a66', 1);
       P(g, hx - 2, hy + 1, 7, 6, METAL.m); P(g, hx - 2, hy + 1, 2, 6, METAL.l); P(g, hx + 3, hy + 1, 2, 6, METAL.d);
@@ -1239,6 +1263,10 @@ function drawCarry(g, carry, hx, hy, tt) {
     const cr = ramp('#b08048');
     P(g, AX + 2, tt + 1, 10, 7, cr.m); P(g, AX + 2, tt + 1, 10, 1, cr.l); P(g, AX + 2, tt + 4, 10, 1, cr.d); P(g, AX + 11, tt + 1, 1, 7, cr.d);
     P(g, AX + 4, tt, 2, 1, '#e04848'); P(g, AX + 7, tt, 2, 1, '#f0c030');
+  } else if (carry === 'pumpkins') {
+    const cr = ramp('#b08048');
+    P(g, AX + 2, tt + 2, 10, 6, cr.m); P(g, AX + 2, tt + 2, 10, 1, cr.l); P(g, AX + 11, tt + 2, 1, 6, cr.d);
+    for (const x of [AX + 2, AX + 7]) { P(g, x, tt - 1, 5, 4, '#e07a28'); P(g, x, tt - 1, 5, 1, '#f8a040'); P(g, x + 2, tt - 2, 1, 1, '#4a6a28'); }
   } else if (carry === 'case') {
     const cs = ramp('#6a3a22');
     P(g, hx - 3, hy, 7, 5, cs.m); P(g, hx - 3, hy, 7, 1, cs.l); P(g, hx + 3, hy, 1, 5, cs.d); P(g, hx - 1, hy - 1, 3, 1, cs.o); P(g, hx, hy + 2, 1, 1, '#e8c050');
@@ -1301,7 +1329,7 @@ function buildVillager(v, pose, frame, carry, gear) {
   if (carry === 'log') { back = [-1, -3]; front = [2, -3]; }
   else if (carry === 'bucket' && pose !== 'water') { front = [1, 6]; tool = 'bucket'; }
   else if (carry === 'sign') { back = [4, 2]; front = [5, 1]; }
-  else if (carry === 'package' || carry === 'crate') { back = [4, 3]; front = [6, 2]; }
+  else if (carry === 'package' || carry === 'crate' || carry === 'pumpkins') { back = [4, 3]; front = [6, 2]; }
   else if (carry === 'ladder') { back = [3, -3]; front = [5, -2]; }
   else if (carry === 'mail') front = [4, -1];
   const stick = gear && !tool && !carry && (pose === 'walk' || pose === 'idle');
@@ -1322,7 +1350,7 @@ function buildVillager(v, pose, frame, carry, gear) {
   if (gear) line(g, AX - 3, tt + 1, AX + 1, tt + 5, '#4a2a18', 1);
 
   limb(g, sf, hf, shirt, skin, true);
-  if (tool === 'hoe' || tool === 'axe' || tool === 'hammer') drawHafted(g, tool, hf, dir || [0.8, 0.6]);
+  if (tool === 'hoe' || tool === 'axe' || tool === 'hammer' || tool === 'shovel') drawHafted(g, tool, hf, dir || [0.8, 0.6]);
   else if (INSTRUMENTS.includes(tool)) drawInstrument(g, v, tool, hf, hb, tt, skin);
   else if (tool) drawTool(g, tool, hf[0], hf[1], frame, tt, tb);
   if (carry && carry !== 'bucket' && carry !== 'case') drawCarry(g, carry, hf[0], hf[1], tt);
@@ -1534,13 +1562,37 @@ function buildRider(v, frame, carry) {
 
 /* ---------- foliage: trees and shrubs ---------- */
 
-// south = the southern hemisphere, where the seasons run six months apart
+// Seasons start on the usual calendar dates (Mar 20, Jun 21, Sep 22, Dec 21) and spring and fall each have
+// an early and a late look. snowpack: how far down the peaks are white (deepest in early spring, least in
+// late summer); leaves: fallen leaves on the ground (0-2); bloom: wildflowers (0-3); bare: share of
+// deciduous leaves already gone.
+const SEASON_LOOKS = {
+  winter: { season: 'winter', snowpack: 1.35, leaves: 0, bloom: 0, bare: 1 },
+  'spring-early': { season: 'spring', snowpack: 1.5, leaves: 0, bloom: 1, bare: 1, melt: true },
+  'spring-late': { season: 'spring', snowpack: 0.85, leaves: 0, bloom: 3, bare: 0, blossom: true },
+  summer: { season: 'summer', snowpack: 0.3, leaves: 0, bloom: 2, bare: 0 },
+  'fall-early': { season: 'fall', snowpack: 0.35, leaves: 1, bloom: 1, bare: 0.15 },
+  'fall-late': { season: 'fall', snowpack: 0.8, leaves: 2, bloom: 0, bare: 0.85 },
+};
+for (const k in SEASON_LOOKS) SEASON_LOOKS[k].key = k;
+// A look from a look key or a plain season name (a season maps to its first look).
+function lookOf(k) {
+  if (k && typeof k === 'object') return k;
+  return SEASON_LOOKS[k] || SEASON_LOOKS[{ spring: 'spring-early', fall: 'fall-early' }[k]] || SEASON_LOOKS.summer;
+}
+// Start dates (month * 100 + day) of each look; south of the equator the seasons are flipped.
+const LOOK_STARTS = {
+  north: [[320, 'spring-early'], [501, 'spring-late'], [621, 'summer'], [922, 'fall-early'], [1016, 'fall-late'], [1221, 'winter']],
+  south: [[320, 'fall-early'], [416, 'fall-late'], [621, 'winter'], [922, 'spring-early'], [1101, 'spring-late'], [1221, 'summer']],
+};
+function seasonLook(d = new Date(), south = false) {
+  const md = (d.getMonth() + 1) * 100 + d.getDate(), starts = LOOK_STARTS[south ? 'south' : 'north'];
+  let key = starts[starts.length - 1][1]; // before the first start date: still last year's last look
+  for (const [at, k] of starts) if (md >= at) key = k;
+  return SEASON_LOOKS[key];
+}
 function seasonOf(d = new Date(), south = false) {
-  const m = (d.getMonth() + (south ? 6 : 0)) % 12, day = d.getDate();
-  if (m === 11 || m <= 1 || (m === 2 && day < 20) || (m === 10 && day > 10)) return 'winter';
-  if ((m === 8 && day >= 20) || m === 9 || m === 10) return 'fall';
-  if (m <= 4) return 'spring';
-  return 'summer';
+  return seasonLook(d, south).season;
 }
 
 const FOLIAGE = {
@@ -1550,11 +1602,13 @@ const FOLIAGE = {
     spring: ['#2e5a24', '#44802e', '#62a23c', '#88c450', '#bce47c'],
     summer: ['#24502a', '#346e32', '#4e8e3c', '#70ae4c', '#9ccc66'],
     fall: ['#6a3c0c', '#a86a14', '#d8a020', '#f4c838', '#fff08a'],
+    turning: ['#3e5016', '#6a7a1c', '#a0a428', '#d0c438', '#f0e47a'],
   },
   gambel: {
     spring: ['#26461e', '#386628', '#548a34', '#76aa46', '#a0cc66'],
     summer: ['#22401e', '#325c28', '#4a7a34', '#66984a', '#8cb866'],
     fall: ['#4a1e10', '#7a3016', '#a8481c', '#d0702a', '#eca450'],
+    dry: ['#3a2214', '#5a3418', '#7a4a22', '#9a6430', '#b8844a'],
   },
   juniper: ['#1a3430', '#28463e', '#3a5e52', '#527a6a', '#7c9c8c'],
   sage: ['#566052', '#727c6a', '#909a86', '#b0b8a6', '#ced4c4'],
@@ -1658,16 +1712,19 @@ function drawPonderosa(size, seed, snow) {
   return { cv: c, ax: cx, ay: by, r: R };
 }
 
-// A small grove of quaking aspens: white trunks with dark eyes, round fluttery leaves.
-function drawAspens(size, seed, snow, season) {
+// A small grove of quaking aspens: white trunks with dark eyes, round fluttery leaves. In early fall some
+// groves are still turning, by late fall only a few gold leaves cling on, in early spring there are catkins.
+function drawAspens(size, seed, snow, look) {
+  const L = lookOf(look), season = L.season;
   const R = size * S, rnd = mulberry32(seed), n = size >= 5 ? 3 : 2;
   const w = Math.round(R * 2.6) + 10, h = Math.round(R * 3.4) + 8, by = h - 2, base = w >> 1;
-  const c = mk(w, h), g = c.getContext('2d'), pal = FOLIAGE.aspen[season === 'winter' ? 'summer' : season];
+  const c = mk(w, h), g = c.getContext('2d');
+  const pal = L.key === 'fall-early' && seed % 3 === 0 ? FOLIAGE.aspen.turning : FOLIAGE.aspen[season === 'winter' ? 'summer' : L.key === 'spring-late' ? 'spring' : season];
   const trunks = Array.from({ length: n }, (_, i) => ({
     x: Math.round(base + (i - (n - 1) / 2) * R * 0.7 + (rnd() - 0.5) * 3),
     top: Math.round(R * (0.55 + rnd() * 0.5)), lean: (rnd() - 0.5) * 0.08,
   }));
-  const clusters = [];
+  const clusters = [], keep = Math.round(18 * (1 - L.bare));
   for (const t of trunks) {
     for (let y = t.top; y <= by; y++) {
       const x = Math.round(t.x + (by - y) * t.lean);
@@ -1678,29 +1735,30 @@ function drawAspens(size, seed, snow, season) {
       const x = Math.round(t.x + (by - y) * t.lean);
       if (hash2(x, y, seed + 3) < 0.6) { P(g, x - 1, y, 2, 1, '#2a2a28'); P(g, x, y + 1, 1, 1, '#4a4a46'); }
     }
-    if (season === 'winter') {
-      for (let k = 0; k < 6; k++) {
-        const y0 = t.top + 2 + k * 3, side = k % 2 ? 1 : -1;
-        line(g, t.x, y0 + 4, t.x + side * (4 + (k % 3) * 2), y0, '#9a948a', 1);
-      }
-      continue;
-    }
     const cy = t.top + R * 0.7;
+    if (L.bare >= 0.5) {
+      // bare twigs fanning up from the trunk
+      for (let k = 0; k < 6; k++) {
+        const y0 = t.top + 2 + k * 3, side = k % 2 ? 1 : -1, ex = t.x + side * (4 + (k % 3) * 2);
+        line(g, t.x, y0 + 4, ex, y0, '#9a948a', 1);
+        if (L.melt) P(g, ex, y0 - 1, 1, 2, k % 2 ? '#c8ccb0' : '#a8b490'); // catkins
+      }
+    }
     for (let k = 0; k < 18; k++) {
-      const a = rnd() * Math.PI * 2, dd = Math.sqrt(rnd());
-      clusters.push({ x: t.x + Math.cos(a) * dd * R * 0.5, y: cy + Math.sin(a) * dd * R * 1.05, r: 2 + rnd() * 2.5 });
+      const a = rnd() * Math.PI * 2, dd = Math.sqrt(rnd()), r = 2 + rnd() * 2.5;
+      if (k < keep) clusters.push({ x: t.x + Math.cos(a) * dd * R * 0.5, y: cy + Math.sin(a) * dd * R * 1.05, r: L.bare >= 0.5 ? r * 0.6 : r });
     }
   }
   if (clusters.length) g.drawImage(paintClusters(w, h, clusters, pal, { seed, noise: 0.6, spiky: 0.22, snow, gx: base, gy: R, gr: R }), 0, 0);
-  if (season === 'fall' && !snow) for (let k = 0; k < 6; k++) P(g, Math.round(base + (rnd() - 0.5) * R * 2), by - Math.round(rnd() * 3), 1, 1, '#f4c838');
-  outline(c, season === 'fall' ? '#3a2008' : '#10261a');
+  if (L.leaves && !snow) for (let k = 0; k < 6 * L.leaves; k++) P(g, Math.round(base + (rnd() - 0.5) * R * 2), by - Math.round(rnd() * 3), 1, 1, k % 3 ? '#f4c838' : '#d8a020');
+  outline(c, season === 'fall' && L.bare < 0.5 ? '#3a2008' : '#10261a');
   return { cv: c, ax: base, ay: by, r: R };
 }
 
-function makeTree(kind, size, seed, snow, season) {
+function makeTree(kind, size, seed, snow, look) {
   if (kind === 'spruce') return drawSpruce(size, seed, snow);
   if (kind === 'pine') return drawPonderosa(size, seed, snow);
-  return drawAspens(size, seed, snow, season);
+  return drawAspens(size, seed, snow, look);
 }
 
 // Shrubs, drawn straight into a prop sprite.
@@ -1710,14 +1768,15 @@ const SHRUBS = [
   ['gambel', 470, 250, 6], ['juniper', 660, 300, 6], ['rabbit', 92, 248, 5], ['gambel', 4, 374, 6], ['sage', 128, 322, 4],
   ['juniper', 12, 362, 8], ['gambel', -3, 349, 6],
 ];
-function shrubProp([kind, bx, by, br], snow, season, trimmed) {
+function shrubProp([kind, bx, by, br], snow, look, trimmed) {
   const w = br * 5 + 6, h = br * 3 + 6, x = bx - (w >> 1) - 2, y = by - h - 1;
   const cv = mk(w + 4, h + 4), g = cv.getContext('2d');
-  g.translate(-x, -y); drawShrub(g, kind, bx, by, br, snow, season, trimmed); outline(cv);
+  g.translate(-x, -y); drawShrub(g, kind, bx, by, br, snow, look, trimmed); outline(cv);
   return { cv, x, y, sortY: by / S - 0.2 };
 }
 
-function drawShrub(g, kind, cx, by, r, snow, season, trimmed = false) {
+function drawShrub(g, kind, cx, by, r, snow, look, trimmed = false) {
+  const L = lookOf(look), season = L.season;
   const rnd = mulberry32(Math.round(cx * 7 + by)), w = r * 5 + 6, h = r * 3 + 6, ox = cx - (w >> 1), oy = by - h + 1;
   const cl = [];
   // leaf clusters fill a dome: a full row along the ground, then random clumps under the dome's curve
@@ -1737,14 +1796,16 @@ function drawShrub(g, kind, cx, by, r, snow, season, trimmed = false) {
       cl.push({ x: mid + u * half * 0.85, y: base - lift, r: r * (0.42 + rnd() * 0.2), ry: r * (low ? 0.38 : 0.48) });
     }
   }
-  if (kind === 'gambel' && season === 'winter') {
+  // Gambel oak leafs out late (bare until May) and holds its dead brown leaves into early winter
+  if (kind === 'gambel' && (season === 'winter' || L.melt)) {
     for (let i = 0; i < 9; i++) line(g, cx + Math.round((rnd() - 0.5) * r * 2.5), by, cx + Math.round((rnd() - 0.5) * r * 3.5), by - Math.round(r * (1 + rnd())), '#6a5040', 1);
     return;
   }
   let pal = FOLIAGE[kind];
-  if (kind === 'gambel') pal = FOLIAGE.gambel[season];
-  if (kind === 'rose' && season === 'winter') pal = ['#3a2a22', '#5a3a2a', '#6a4a32', '#7a5a3a', '#8a6a4a'];
-  const cv = paintClusters(w, h, cl, pal, { seed: Math.round(cx), noise: trimmed ? 0.25 : 0.5, spiky: trimmed ? 0 : kind === 'juniper' ? 0.45 : kind === 'sage' ? 0.3 : 0.15, snow });
+  if (kind === 'gambel') pal = L.bare > 0.5 ? FOLIAGE.gambel.dry : FOLIAGE.gambel[season];
+  if (kind === 'rose' && (season === 'winter' || L.melt)) pal = ['#3a2a22', '#5a3a2a', '#6a4a32', '#7a5a3a', '#8a6a4a'];
+  const sparse = (kind === 'gambel' || kind === 'rose') && L.bare > 0.5 && season === 'fall';
+  const cv = paintClusters(w, h, cl, pal, { seed: Math.round(cx), noise: trimmed ? 0.25 : 0.5, spiky: trimmed ? 0 : sparse ? 0.5 : kind === 'juniper' ? 0.45 : kind === 'sage' ? 0.3 : 0.15, snow });
   g.drawImage(cv, ox, oy);
   if (snow) return;
   const dots = (cols, k, yMax) => {
@@ -1754,12 +1815,14 @@ function drawShrub(g, kind, cx, by, r, snow, season, trimmed = false) {
       P(g, x, y, 1, 1, cols[i % cols.length]);
     }
   };
-  if (kind === 'rabbit' && (season === 'fall' || season === 'summer')) {
-    // golden flower heads across the top
-    for (const c0 of cl) for (let k = 0; k < (trimmed ? 1 : 4); k++) P(g, Math.round(ox + c0.x + (rnd() - 0.5) * c0.r * 1.6), Math.round(oy + c0.y - c0.ry * (0.6 + rnd() * 0.4)), 2, 1, k % 2 ? '#f8e060' : '#e8c030');
+  if (kind === 'rabbit' && (L.key === 'fall-early' || L.key === 'summer' || L.key === 'fall-late')) {
+    // golden flower heads across the top in late summer and early fall, fluffy seed heads after
+    const heads = L.key === 'fall-late' ? ['#e0d4b0', '#c8b890'] : ['#f8e060', '#e8c030'];
+    for (const c0 of cl) for (let k = 0; k < (trimmed ? 1 : 4); k++) P(g, Math.round(ox + c0.x + (rnd() - 0.5) * c0.r * 1.6), Math.round(oy + c0.y - c0.ry * (0.6 + rnd() * 0.4)), 2, 1, heads[k % 2]);
   }
   if (kind === 'juniper') dots(['#8ab0d8', '#6a90c0'], 6, 1);
-  if (kind === 'rose') dots(season === 'summer' || season === 'spring' ? ['#f080a0', '#ffffff', '#f0a0b8'] : ['#c83a2a', '#e05a3a'], 7, 1);
+  // wild rose: bare canes in early spring, a flush of bloom in late spring, rose hips from fall on
+  if (kind === 'rose' && !L.melt) dots(L.blossom ? ['#f080a0', '#ffffff', '#f0a0b8', '#f8c0d0'] : season === 'summer' ? ['#f080a0', '#ffffff', '#f0a0b8'] : ['#c83a2a', '#e05a3a'], L.blossom ? 16 : 7, 1);
 }
 
 /* ---------- scenery ---------- */
@@ -1768,7 +1831,9 @@ function disc(g, cx, cy, r, c) {
   ellipse(g, cx, cy, r, r, c);
 }
 
-function drawHouse(g, h, snow) {
+// decor: window boxes and doorstep for the season ('bloom' geraniums, 'bare' soil in early spring,
+// 'harvest' mums with pumpkins and a corn shock, 'winter' evergreen sprigs and a wreath)
+function drawHouse(g, h, snow, decor = 'bloom') {
   const { X, Wd, top, bot, ridge } = h.g;
   const roof = ramp(h.roof), logs = ramp(h.logs), beam = ramp('#5a3a22'), cream = ramp('#e8dcc0');
   const mortar = '#3a3440', rnd = mulberry32(h.x * 7 + 3);
@@ -1834,10 +1899,7 @@ function drawHouse(g, h, snow) {
     if (snow) { P(g, gx - 4, gy - 7, 17, 2, '#ffffff'); P(g, gx - 3, gy + 10, 15, 2, '#ffffff'); continue; }
     if (h.tavern) continue;
     P(g, gx - 3, gy + 11, 15, 3, '#7a4a28'); P(g, gx - 3, gy + 11, 15, 1, '#9a6a3a'); P(g, gx - 3, gy + 13, 15, 1, '#4a2a18');
-    for (let i = 0; i < 7; i++) {
-      P(g, gx - 2 + i * 2, gy + 9 + (i % 2), 2, 2, i % 3 === 2 ? '#f080a0' : '#e03040');
-      if (i % 2 === 0) P(g, gx - 2 + i * 2, gy + 11, 1, 1, '#3a8a3a');
-    }
+    boxPlants(g, gx - 2, gy + 9, decor);
   }
 
   // arched stone doorway with a Z-braced plank door
@@ -1855,6 +1917,26 @@ function drawHouse(g, h, snow) {
   line(g, dx + 1, dy + dh - 4, dx + dw - 2, dy + 5, dr.l, 2);
   P(g, dx + dw - 4, dy + (dh >> 1), 2, 2, '#e0b040'); P(g, dx + dw - 4, dy + (dh >> 1) + 2, 2, 1, '#8a6010');
   P(g, dx - 4, bot, dw + 8, 3, qs.m); P(g, dx - 4, bot, dw + 8, 1, qs.h); P(g, dx - 4, bot + 2, dw + 8, 1, qs.d);
+  if (decor === 'winter') {
+    // an evergreen wreath with a red bow on the door
+    const wx = dx + (dw >> 1), wy = dy + 8;
+    for (let a = 0; a < 16; a++) { const t = (a / 16) * Math.PI * 2; P(g, Math.round(wx + Math.cos(t) * 3.5) - 1, Math.round(wy + Math.sin(t) * 3.5) - 1, 2, 2, a % 3 ? '#2a5a3a' : '#3e7a4c'); }
+    P(g, wx - 2, wy + 2, 1, 1, '#d02a2a'); P(g, wx + 2, wy - 1, 1, 1, '#d02a2a');
+    P(g, wx - 2, wy - 5, 2, 2, '#d02a2a'); P(g, wx + 1, wy - 5, 2, 2, '#d02a2a'); P(g, wx, wy - 4, 1, 3, '#a01a1a');
+  } else if (decor === 'harvest' && !snow) {
+    // pumpkins on the stoop and a corn shock against the doorway
+    for (const [px, pw] of [[dx - 9, 6], [dx - 4, 4]]) {
+      const ph = pw - 1;
+      P(g, px, bot - ph, pw, ph, '#e07a28'); P(g, px, bot - ph, pw, 1, '#f8a040'); P(g, px + 1, bot - ph, 1, ph, '#f8a040');
+      P(g, px + (pw >> 1), bot - ph, 1, ph, '#b85a18'); P(g, px, bot - 1, pw, 1, '#a84a18'); P(g, px + (pw >> 1), bot - ph - 2, 1, 2, '#4a6a28');
+    }
+    const sx = dx + dw + 6;
+    for (let y = bot - 18; y < bot; y++) {
+      const hw = y < bot - 13 ? Math.max(0, (y - bot + 18) >> 1) : 3 + ((y - bot + 13) >> 2);
+      for (let x = -hw; x <= hw; x++) P(g, sx + x, y, 1, 1, (x + y) % 3 === 0 ? '#b8944a' : x < 0 ? '#e0c070' : '#c8a458');
+    }
+    P(g, sx - 3, bot - 9, 7, 1, '#8a3a20');
+  }
 
   // lantern on an iron bracket
   const { x: lx, y: ly } = h.lantern;
@@ -1936,9 +2018,17 @@ function drawHouse(g, h, snow) {
     if (!snow) {
       for (const [gx] of h.glass) {
         P(g, gx - 2, fy - 4, 13, 3, '#6a3a20');
-        for (let i = 0; i < 6; i++) P(g, gx - 1 + i * 2, fy - 6 + (i % 2), 2, 2, i % 3 === 1 ? '#f080a0' : '#e03040');
+        boxPlants(g, gx - 1, fy - 6, decor, 6);
       }
     } else P(g, X - 5, fy - 9, Wd + 10, 2, '#ffffff');
+    if (decor === 'winter') {
+      // evergreen swags along the balcony rail, a red bow at each post
+      for (let x = X - 5; x < X + Wd + 5; x++) {
+        const t = ((x - X + 5) % 16) / 16, y = fy - 7 + Math.round(Math.sin(t * Math.PI) * 3);
+        P(g, x, y, 1, 2, (x & 1) ? '#2a5a3a' : '#3a7048');
+        if ((x - X + 5) % 16 === 0) { P(g, x - 1, fy - 9, 3, 2, '#d02a2a'); P(g, x, fy - 7, 1, 2, '#a01a1a'); }
+      }
+    }
 
     // hanging tavern sign with a frothy mug
     P(g, X - 15, top + 13, 16, 2, '#3a3a46'); P(g, X - 15, top + 13, 16, 1, '#6a6a7a');
@@ -1952,7 +2042,7 @@ function drawHouse(g, h, snow) {
 }
 
 // Little picket fence across the front yard, open at the door.
-function drawYardFence(g, h, snow) {
+function drawYardFence(g, h, snow, decor = 'bloom') {
   const { X, Wd, bot } = h.g, { x: dx, w: dw } = h.doorHi, wd = ramp('#b0844a'), y0 = bot + 4;
   for (const [a, b] of [[X - 6, dx - 7], [dx + dw + 7, X + Wd + 6]]) {
     for (const ry of [y0 - 7, y0 - 3]) { P(g, a, ry, b - a, 2, wd.d); P(g, a, ry, b - a, 1, wd.l); }
@@ -1961,10 +2051,11 @@ function drawYardFence(g, h, snow) {
       P(g, x + 1, y0 - 11, 1, 1, wd.m);
       if (snow) P(g, x, y0 - 12, 3, 2, '#ffffff');
     }
-    if (!snow) {
+    if (!snow && decor !== 'winter') {
       for (let x = a + 2; x < b - 2; x += 7) {
-        P(g, x, y0 - 1, 3, 1, '#3a8a3a');
-        P(g, x + 1, y0 - 2, 1, 1, ['#f05a6a', '#f8e060', '#ffffff', '#c890f8'][(x >> 3) % 4]);
+        P(g, x, y0 - 1, 3, 1, decor === 'bare' ? '#5a7a3a' : decor === 'harvest' ? '#6a7a3a' : '#3a8a3a');
+        if (decor === 'bloom') P(g, x + 1, y0 - 2, 1, 1, ['#f05a6a', '#f8e060', '#ffffff', '#c890f8'][(x >> 3) % 4]);
+        else if (decor === 'harvest' && (x >> 3) % 2) P(g, x + 1, y0 - 2, 1, 1, '#e08a20');
       }
     }
   }
@@ -1996,12 +2087,33 @@ function drawHaystack(g, cx, by, snow) {
   if (snow) ellipse(g, cx - 1, by - 9, 6, 2, '#ffffff');
 }
 
-function makeHouse(h, snow) {
+// Window-box planting for the season, `n` clumps two pixels apart from (x, y).
+function boxPlants(g, x, y, decor, n = 7) {
+  for (let i = 0; i < n; i++) {
+    const px = x + i * 2, py = y + (i % 2);
+    if (decor === 'bare') { if (i % 3 === 1) P(g, px, y + 1, 1, 1, '#7ac850'); continue; } // just planted
+    if (decor === 'winter') { P(g, px, py, 2, 2, i % 2 ? '#2a5a3a' : '#3a7048'); if (i % 3 === 1) P(g, px, py, 1, 1, '#d02a2a'); continue; }
+    const cols = decor === 'harvest' ? ['#e08a20', '#c0401c', '#f0c040'] : ['#e03040', '#e03040', '#f080a0'];
+    P(g, px, py, 2, 2, cols[i % 3]);
+    if (i % 2 === 0) P(g, px, y + 2, 1, 1, '#3a8a3a');
+  }
+}
+
+// The season's window boxes and doorstep: geraniums, bare soil in early spring, mums and pumpkins in fall,
+// evergreens and wreaths from December through winter.
+function decorOf(look, d = new Date(), south = false) {
+  const L = lookOf(look);
+  if (L.season === 'winter') return 'winter';
+  if (L.season === 'fall') return L.key === 'fall-late' && d.getMonth() === (south ? 5 : 11) ? 'winter' : 'harvest';
+  return L.melt ? 'bare' : 'bloom';
+}
+
+function makeHouse(h, snow, decor = 'bloom') {
   const { X, Wd, top, bot } = h.g, ox = X - 24, oy = top - 50;
   const c = mk(Wd + 64, bot - oy + 12), g = c.getContext('2d');
   g.translate(-ox, -oy);
-  drawHouse(g, h, snow);
-  drawYardFence(g, h, snow);
+  drawHouse(g, h, snow, decor);
+  drawYardFence(g, h, snow, decor);
   if (h.tavern) { drawBarrel(g, X + Wd + 8, bot + 1); drawCrate(g, X + Wd + 16, bot + 1, 12); drawCrate(g, X + Wd + 18, bot - 11, 10); }
   outline(c);
   return { cv: c, x: ox, y: oy };
@@ -2084,7 +2196,8 @@ function drawWoodpile(g, snow) {
 //   4. a forest edge of spruce/fir spires, ponderosa and aspen groves (two rows for depth);
 //   5. the rolling meadow in front of the village.
 // Every layer fills down to the horizon, so each one only paints the rows above the next one's top.
-function* paintBackdrop(set, snow, season) {
+function* paintBackdrop(set, snow, look) {
+  const L = lookOf(look), season = L.season;
   const HAZE = '#b6c6e0';
   const fade = (arr, k) => arr.map((c) => hexToRgb(mixHex(c, HAZE, k)));
   const frost = (arr, k) => (snow ? arr.map((c) => mixHex(c, '#eef4fc', k)) : arr);
@@ -2103,8 +2216,9 @@ function* paintBackdrop(set, snow, season) {
     if (half < Math.abs(x - cx) || dy < tip) return 0;
     return x < cx ? 2 : 1;
   };
-  // how far down the snow reaches: deep in winter and spring, lingering snowfields in summer
-  const snowAmt = (snow ? 1.5 : 0) + ({ winter: 1, spring: 0.8, fall: 0.45, summer: 0.4 }[season] ?? 0.5);
+  // how far down the snow reaches: the snowpack builds through winter, peaks in early spring and shrinks to
+  // a few snowfields by late summer; a deep pack also covers the open sunlit slopes, not only the gullies
+  const snowAmt = (snow ? 1.5 : 0) + L.snowpack, cover = Math.max(0, snowAmt - 0.8) * 0.35;
 
   // ridgelines: each peak is an asymmetric cone (or a tilted flat summit); the highest wins per column,
   // then the line is roughened with broad undulation and serrated pinnacles
@@ -2211,7 +2325,7 @@ function* paintBackdrop(set, snow, season) {
         light += -gF * 6 + (F - 0.5) * 0.3 + (broad - 0.5) * 0.2;
         const gully = F < 0.5, sl = o.snowY + (fbm(x * 0.03, 2, seed + 9) - 0.5) * 16 + (fbm(x * 0.13, y * 0.06, seed + 10) - 0.5) * 9;
         // snow only where it's high enough: the snowline is an altitude, ragged, reaching a little lower in the gullies
-        const isSnow = !cliff && (gully ? y < sl + (0.5 - F) * 44 : y < sl - 3 && (light > 0.4 || depth < 4));
+        const isSnow = !cliff && (gully ? y < sl + (0.5 - F) * 44 : y < sl - 3 && (light > 0.4 - cover || depth < 4));
         const tl = o.treeY ? o.treeY + (fbm(x * 0.03, 4, seed + 11) - 0.5) * 16 + (fbm(x * 0.12, 5, seed + 12) - 0.5) * 6 : 1e9;
         let col;
         const ft = o.treeY ? forestTex(x, y, Math.round(tl), seed + 3) : -1;
@@ -2243,13 +2357,13 @@ function* paintBackdrop(set, snow, season) {
   yield* paintRange(range, stop2, {
     rock: ['#3e4664', '#545c7a', '#747a96', '#9498ae'], warm: ['#54485a', '#6e5e6c', '#8e7a84', '#aa96a0'],
     snow: ['#c0cce4', '#eaf0fa'], forest: ['#203a3a', '#2a4a44', '#365a4c'], tundra: ['#6e6a50', '#867c58', '#7a5e48'], base: '#6c84a0', line: '#1c2034',
-  }, 72, { haze: 0.1, snowY: 94 + snowAmt * 12, treeY: HZ - 56, hazeH: 0 });
+  }, 72, { haze: 0.1, snowY: 94 + snowAmt * 16, treeY: HZ - 56, hazeH: 0 });
   yield;
 
   // foothills: dense forest, lit western flanks, meadow clearings, sandstone slabs
   const fForest = fade(frost(['#1c3632', '#24443a', '#305442', '#3e664c'], 0.5), 0.07);
-  const meadowPal = { spring: ['#5e8a44', '#76a050'], summer: ['#5a7e44', '#6e9450'], fall: ['#8a8a48', '#a8a058'], winter: ['#7e7658', '#958a66'] }[season] || ['#5a7e44', '#6e9450'];
-  const fMeadow = fade(frost(meadowPal, 0.8), 0.07), slab = C2(frost(['#6e3c30', '#9a5644', '#bc7254', '#d89068'], 0.45));
+  const meadowPal = byLook(L, { 'spring-early': ['#727a4a', '#8a8e56'], spring: ['#5e8a44', '#76a050'], 'fall-early': ['#7e8646', '#9a9a54'], fall: ['#8e8248', '#a8965a'], winter: ['#7e7658', '#958a66'] }, ['#5a7e44', '#6e9450']);
+  const fMeadow = fade(frost(meadowPal, 0.8), 0.07), fSnowPatch = fade(['#c8d2e2', '#e6ecf6'], 0.1), slab = C2(frost(['#6e3c30', '#9a5644', '#bc7254', '#d89068'], 0.45));
   for (let x = 0; x < RW; x++) {
     const slope = (hill[Math.min(RW - 1, x + 3)] - hill[Math.max(0, x - 3)]) / 6;
     for (let y = Math.round(foot[x]); y < stop3[x]; y++) {
@@ -2261,7 +2375,11 @@ function* paintBackdrop(set, snow, season) {
         const [ax, , hw] = SLABS[si], u = (x - ax) / hw, e = slabEdge(si, x);
         col = slab[u > 1.1 ? 0 : (y + Math.floor(x * 0.6)) % 4 === 0 ? 1 : u < -0.5 || y - e.top < 1 ? 3 : 2];
         if (e.bot - y < 4 && hash2(x, y, 72) < 0.5) col = fForest[1];
-      } else if (fbm(x * 0.03, y * 0.09, 66) > 0.64 && depth < 12) col = fMeadow[hash2(x, y, 67) < 0.3 ? 1 : 0];
+      } else if (fbm(x * 0.03, y * 0.09, 66) > 0.64 && depth < 12) {
+        col = fMeadow[hash2(x, y, 67) < 0.3 ? 1 : 0];
+        // in winter the shaded clearings hold old snow (the sunny ones melt out between storms)
+        if (!snow && (season === 'winter' || L.melt) && slope < (L.melt ? -0.1 : 0.05)) col = fSnowPatch[hash2(x, y, 69) < 0.25 ? 1 : 0];
+      }
       else {
         const ft = forestTex(x, y + 3, Math.round(hill[x]), 68);
         col = fForest[ft < 0 ? 1 : ft === 2 ? (slope > 0 ? 3 : 2) : ft === 1 ? 1 : 0];
@@ -2273,11 +2391,12 @@ function* paintBackdrop(set, snow, season) {
   yield;
 
   // the forest edge: hill body, then the back row and the front row of trees
-  const hillPal = fade(frost({ fall: ['#3e5e36', '#4e7040'], winter: ['#4e5a40', '#606c4c'] }[season] || ['#2c5a40', '#3c6c4a'], 0.8), 0.04);
+  const hillPal = fade(frost(byLook(L, { 'spring-early': ['#46583c', '#566a46'], 'fall-late': ['#4e5a3a', '#606a44'], fall: ['#3e5e36', '#4e7040'], winter: ['#4e5a40', '#606c4c'] }, ['#2c5a40', '#3c6c4a']), 0.8), 0.04);
   for (let x = 0; x < RW; x++) {
     for (let y = Math.round(mh(x)); y < stop4[x]; y++) set(x, y, hillPal[y - mh(x) < 2 || hash2(x, y, 17) < 0.07 ? 1 : 0]);
   }
-  const aspenPal = season === 'winter' ? ['#6a6458', '#8a8274', '#a69e90'] : FOLIAGE.aspen[season === 'fall' ? 'fall' : season === 'spring' ? 'spring' : 'summer'].slice(1, 4);
+  const aspenPal = L.bare >= 0.5 ? (season === 'fall' ? ['#7a6448', '#9a8462', '#b4a07a'] : ['#6a6458', '#8a8274', '#a69e90'])
+    : FOLIAGE.aspen[season === 'fall' ? 'fall' : L.key === 'spring-late' ? 'spring' : 'summer'].slice(1, 4);
   const pals = {
     spruce: [fade(frost(FOLIAGE.spruce.slice(0, 3), 0.4), 0.2), fade(frost(FOLIAGE.spruce.slice(0, 3), 0.4), 0.05)],
     pine: [fade(frost(FOLIAGE.pine.slice(1, 4), 0.4), 0.2), fade(frost(FOLIAGE.pine.slice(1, 4), 0.4), 0.05)],
@@ -2316,7 +2435,10 @@ function* paintBackdrop(set, snow, season) {
   yield;
 
   // the meadow before the village: patchy grass, the odd shrub
-  const mPal = fade(frost({ spring: ['#4e8c42', '#66a650', '#3e7636', '#82bc60'], fall: ['#748a3e', '#90a04a', '#5e7234', '#aab45a'], winter: ['#7a7450', '#948a5e', '#665e44', '#ae9e6c'] }[season] || ['#4c8c46', '#62a24e', '#3c7638', '#7cb85c'], 0.85), 0.02);
+  const mPal = fade(frost(byLook(L, {
+    'spring-early': ['#6a7a44', '#82904e', '#56663a', '#9aa45e'], spring: ['#4e8c42', '#66a650', '#3e7636', '#82bc60'],
+    'fall-early': ['#748a3e', '#90a04a', '#5e7234', '#aab45a'], fall: ['#86803e', '#a0984c', '#6e6836', '#b8ac5e'], winter: ['#7a7450', '#948a5e', '#665e44', '#ae9e6c'],
+  }, ['#4c8c46', '#62a24e', '#3c7638', '#7cb85c']), 0.85), 0.02);
   for (let x = 0; x < RW; x++) {
     const ht = nearTop[x];
     for (let y = ht; y < HZ; y++) {
@@ -2328,34 +2450,40 @@ function* paintBackdrop(set, snow, season) {
   }
 }
 const C2 = (arr) => arr.map(hexToRgb);
+// A palette for a look: its own entry, else its season's, else the default.
+const byLook = (L, t, dflt) => t[L.key] || t[L.season] || dflt;
 
 // The whole land layer at once (tests, tools). The card builds it in steps across frames instead.
-function buildLand(snow, season = 'summer') {
-  const it = buildLandSteps(snow, season);
+function buildLand(snow, look = 'summer') {
+  const it = buildLandSteps(snow, look);
   let r;
   while (!(r = it.next()).done);
   return r.value;
 }
 
 // Builds the land layer, yielding between stages so a slow device never freezes for long.
-function* buildLandSteps(snow, season = 'summer') {
+function* buildLandSteps(snow, look = 'summer') {
+  const L = lookOf(look), season = L.season;
   const c = mk(RW, RH), g = c.getContext('2d');
   const im = g.createImageData(RW, RH), d = im.data;
   const kind = new Uint8Array(RW * RH);
   const set = (x, y, col) => { const i = (y * RW + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; };
   const C = (arr) => arr.map(hexToRgb);
 
-  yield* paintBackdrop(set, snow, season);
+  yield* paintBackdrop(set, snow, L.key);
 
   // ground: grass, cobbled street, flagstone square, pond and farm soil
   const pale = (arr) => (snow ? arr.map((c) => c.map((v) => v + (255 - v) * 0.3)) : arr);
-  // Grass: green through summer, golden in fall, dry and tawny in a snowless winter
-  const grass = C(snow ? ['#bccbe0', '#d4e0ee', '#e8f0f8', '#ffffff']
-    : season === 'fall' ? ['#56783a', '#709040', '#8ea64c', '#acb85e']
-      : season === 'winter' ? ['#6a6a44', '#84804e', '#9e9460', '#b8aa74'] : ['#468434', '#5a9e40', '#70b44c', '#88c85c']);
+  // Grass: greening up through spring, lush in summer, golden in fall, dry and tawny in a snowless winter
+  const grass = C(snow ? ['#bccbe0', '#d4e0ee', '#e8f0f8', '#ffffff'] : byLook(L, {
+    'spring-early': ['#5a6e38', '#708440', '#889a4c', '#a2ae5c'], 'spring-late': ['#448a34', '#58a440', '#70bc4c', '#8cd05e'],
+    'fall-early': ['#56783a', '#709040', '#8ea64c', '#acb85e'], 'fall-late': ['#6a6c3c', '#868446', '#a29a56', '#bcb06a'],
+    winter: ['#6a6a44', '#84804e', '#9e9460', '#b8aa74'],
+  }, ['#468434', '#5a9e40', '#70b44c', '#88c85c']));
+  const frozen = snow || season === 'winter'; // the pond ices over by midwinter
   const dirt = C(snow ? ['#9a948e', '#b4aea6', '#ccc6be', '#e0dcd6'] : ['#86603c', '#a87e50', '#c49a64', '#d8b47c']);
   const soil = C(snow ? ['#8a8490', '#a8a2ac', '#c4c0c8', '#e4e4ec'] : ['#4e3020', '#6a4228', '#845634', '#9a6a42']);
-  const water = C(snow ? ['#9ab8d0', '#b8d0e4', '#d4e6f4', '#ffffff'] : ['#24527e', '#2f6a9e', '#4a8cc4', '#9ad4f4']);
+  const water = C(snow ? ['#9ab8d0', '#b8d0e4', '#d4e6f4', '#ffffff'] : frozen ? ['#6a8ca8', '#86a6be', '#a8c2d6', '#d8e6f0'] : ['#24527e', '#2f6a9e', '#4a8cc4', '#9ad4f4']);
   const cob = [
     pale(C(['#7e7468', '#948a7c', '#a69c8c', '#bab0a0'])),
     pale(C(['#86786a', '#9c8e7c', '#ae9f8a', '#c2b49e'])),
@@ -2475,7 +2603,7 @@ function* buildLandSteps(snow, season = 'summer') {
   g.putImageData(im, 0, 0);
   yield;
   const K = (x, y) => kind[(y | 0) * RW + (x | 0)];
-  const hexG = snow ? ['#b8c8dc', '#ffffff'] : season === 'winter' ? ['#5a5a3a', '#c8b884'] : season === 'fall' ? ['#4a6a2e', '#c0c470'] : ['#3a7a2c', '#9ad86a'];
+  const hexG = snow ? ['#b8c8dc', '#ffffff'] : byLook(L, { winter: ['#5a5a3a', '#c8b884'], 'fall-late': ['#5a5a32', '#c8b878'], fall: ['#4a6a2e', '#c0c470'], 'spring-early': ['#4a6230', '#a8b46a'] }, ['#3a7a2c', '#9ad86a']);
 
   // tufts, wildflower patches, mushrooms, pebbles
   const R2 = mulberry32(9);
@@ -2484,19 +2612,75 @@ function* buildLandSteps(snow, season = 'summer') {
     if (K(x, y) !== 2 || K(x + 4, y) !== 2 || K(x, y + 3) !== 2) continue;
     tpl(g, ['.l..l', 'lml.l', 'mmlml'], x, y, { l: hexG[1], m: hexG[0] });
   }
-  if (!snow && season !== 'winter') {
-    for (let p = 0; p < (season === 'fall' ? 7 : 14); p++) {
-      const px = 10 + R2() * (RW - 20), py = HZ + 10 + R2() * (RH - HZ - 14), col = pick(['#f05a6a', '#f8e060', '#ffffff', '#c890f8', '#f8a040']);
-      for (let i = 0; i < 7; i++) {
-        const x = Math.round(px + rand(-9, 9)), y = Math.round(py + rand(-4, 4));
+  if (!snow && L.bloom) {
+    // pasque flowers as the snow melts; columbine, paintbrush and lupine in late spring; a summer mix; asters in fall
+    const flowerCols = byLook(L, {
+      'spring-early': ['#b890e8', '#9a70d0', '#d0b0f0'], 'spring-late': ['#7a90f0', '#e84a3a', '#9060d8', '#ffffff', '#f8e060', '#f05a6a'],
+      fall: ['#a080e0', '#c8a0f0', '#f8e060'],
+    }, ['#f05a6a', '#f8e060', '#ffffff', '#c890f8', '#f8a040']);
+    const R5 = mulberry32(19);
+    for (let p = 0; p < [0, 7, 14, 24][L.bloom]; p++) {
+      const px = 10 + R5() * (RW - 20), py = HZ + 10 + R5() * (RH - HZ - 14), col = flowerCols[Math.floor(R5() * flowerCols.length)];
+      for (let i = 0; i < (L.bloom === 3 ? 9 : 7); i++) {
+        const x = Math.round(px + (R5() - 0.5) * 18), y = Math.round(py + (R5() - 0.5) * 8);
         if (K(x, y) !== 2 || K(x, y + 3) !== 2) continue;
-        P(g, x, y + 2, 1, 2, '#3a7a2c'); P(g, x - 1, y, 3, 1, col); P(g, x, y - 1, 1, 3, col); P(g, x, y, 1, 1, '#f8d030');
+        P(g, x, y + 2, 1, 2, hexG[0]);
+        if (L.melt) { P(g, x - 1, y, 1, 2, col); P(g, x + 1, y, 1, 2, col); P(g, x, y, 1, 1, '#f8d030'); continue; } // low cups
+        P(g, x - 1, y, 3, 1, col); P(g, x, y - 1, 1, 3, col); P(g, x, y, 1, 1, '#f8d030');
       }
     }
+  }
+  if (!snow && (L.key === 'summer' || L.key === 'fall-early')) {
     for (let i = 0; i < 9; i++) {
       const x = Math.floor(R2() * RW), y = HZ + 8 + Math.floor(R2() * (RH - HZ - 10));
       if (K(x, y) !== 2 || K(x + 4, y + 3) !== 2) continue;
       P(g, x + 1, y + 2, 2, 2, '#f0e8d8'); P(g, x, y, 4, 2, '#d83a2a'); P(g, x + 1, y - 1, 2, 1, '#d83a2a'); P(g, x + 1, y, 1, 1, '#ffffff');
+    }
+  }
+  if (!snow && L.leaves) {
+    // fallen leaves: thick under the aspens and oaks, blown a little east, drifted along the path edges
+    const R4 = mulberry32(41), gold = ['#f4c838', '#d8a020', '#e8b830', '#a86a14'], rust = ['#c0501c', '#a8481c', '#8a3a18', '#d0702a'];
+    const brown = L.leaves > 1 ? ['#8a6a3a', '#a07a40', '#6e5430', '#b89050'] : gold;
+    const onGround = (x, y) => { const k = K(x, y); return k === 2 || k === 3 || k === 5 || k === 6; };
+    const drop = (cx, cy, rx, ry, n, cols) => {
+      for (let i = 0; i < n; i++) {
+        const a = R4() * Math.PI * 2, d = Math.sqrt(R4()), x = Math.round(cx + Math.cos(a) * d * rx), y = Math.round(cy + Math.sin(a) * d * ry);
+        if (x < 0 || x >= RW - 1 || y < HZ + 2 || y >= RH || !onGround(x, y)) continue;
+        P(g, x, y, R4() < 0.35 ? 2 : 1, 1, cols[Math.floor(R4() * cols.length)]);
+      }
+    };
+    for (const [x, y] of [[160, 70], [88, 64], [197, 71]]) drop(x * S + 10, y * S + 3, 42, 11, 150 * L.leaves, gold);
+    for (const [kind, bx, by, br] of SHRUBS) if (kind === 'gambel' || kind === 'rose') drop(bx + 4, by + 2, br * 4, 6, 45 * L.leaves, rust);
+    // drifts: patchy, thicker in late fall, gathered along path edges
+    const thr = L.leaves > 1 ? 0.5 : 0.62, all = [...gold, ...rust, ...brown];
+    yield;
+    for (let y = HZ + 3; y < RH; y++) {
+      if ((y - HZ) % 50 === 0) yield; // a few slices, so a slow tablet never stalls
+      for (let x = 0; x < RW - 1; x++) {
+        if (K(x, y) !== 2) continue;
+        const edge = K(x, y + 2) === 3 || K(x, y - 2) === 3 || K(x + 2, y) === 3 || K(x - 2, y) === 3 || K(x, y + 2) === 5 || K(x, y - 2) === 5;
+        const p = (vnoise(x * 0.035, y * 0.09, 77) - thr) * 0.6 + (edge ? 0.12 * L.leaves : 0);
+        if (hash2(x, y, 78) < p) P(g, x, y, 1, 1, all[Math.floor(hash2(y, x, 79) * all.length)]);
+      }
+    }
+  }
+  if (!snow && L.melt) {
+    // early spring: old snow lingering in shady spots, puddles of meltwater on the dirt paths
+    const R6 = mulberry32(53);
+    const patch = (cx, cy, rx, ry) => {
+      for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+        const d = (x / rx) ** 2 + (y / ry) ** 2 + (hash2(cx + x, cy + y, 54) - 0.5) * 0.5;
+        if (d > 1 || !onGrass(cx + x, cy + y)) continue;
+        P(g, cx + x, cy + y, 1, 1, d > 0.75 ? '#b8c4d4' : y < 0 ? '#f0f4fa' : '#d8e0ec');
+      }
+    };
+    const onGrass = (x, y) => K(x, y) === 2;
+    for (const h of HOUSES) patch(Math.round(h.x * S + (R6() - 0.5) * 30), Math.round(h.base * S - 4), 10 + Math.floor(R6() * 6), 2);
+    for (let i = 0; i < 6; i++) patch(Math.floor(R6() * RW), HZ + 3 + Math.floor(R6() * 8), 8 + Math.floor(R6() * 8), 2);
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(R6() * (RW - 8)), y = HZ + 6 + Math.floor(R6() * (RH - HZ - 8));
+      if (K(x, y) !== 3 || K(x + 6, y) !== 3 || K(x, y + 2) !== 3) continue;
+      ellipse(g, x + 3, y + 1, 3, 1, '#5a4a3a'); P(g, x + 1, y, 3, 1, '#8aa4bc'); P(g, x + 2, y + 1, 2, 1, '#6a84a0');
     }
   }
   for (let i = 0; i < 110; i++) {
@@ -2506,19 +2690,21 @@ function* buildLandSteps(snow, season = 'summer') {
   }
 
 
-  // pond: lily pads, cattails, shore rocks (frozen in winter)
-  if (snow) {
-    for (let i = 0; i < 5; i++) P(g, POND.x - 14 + i * 6, POND.y - 3 + (i % 3) * 2, 5, 1, '#ffffff');
-  } else {
+  // pond: lily pads from late spring to early fall, cattails, shore rocks; frozen in winter
+  if (frozen) {
+    for (let i = 0; i < 5; i++) P(g, POND.x - 14 + i * 6, POND.y - 3 + (i % 3) * 2, 5, 1, snow ? '#ffffff' : '#eef4fa');
+    if (!snow) for (const [lx, ly, n] of [[-12, 1, 7], [2, -2, 5], [6, 3, 6]]) line(g, POND.x + lx, POND.y + ly, POND.x + lx + n, POND.y + ly - 1, '#5a7c98', 1); // cracks
+  } else if (L.key === 'spring-late' || L.key === 'summer' || L.key === 'fall-early') {
     for (const [lx, ly, fl] of [[-10, -1, true], [-3, 3, false], [8, -2, false], [12, 2, true]]) {
       ellipse(g, POND.x + lx, POND.y + ly, 3, 1, '#3a9a3a'); P(g, POND.x + lx - 2, POND.y + ly - 1, 2, 1, '#6aca5a'); P(g, POND.x + lx + 1, POND.y + ly, 2, 1, '#2a6a2a');
-      if (fl) { P(g, POND.x + lx, POND.y + ly - 2, 2, 2, '#f8a0c0'); P(g, POND.x + lx, POND.y + ly - 2, 1, 1, '#ffffff'); }
+      if (fl && L.key !== 'fall-early') { P(g, POND.x + lx, POND.y + ly - 2, 2, 2, '#f8a0c0'); P(g, POND.x + lx, POND.y + ly - 2, 1, 1, '#ffffff'); }
     }
   }
   for (const [rx, h] of [[-22, 10], [-20, 7], [-18, 12], [19, 9], [21, 13], [23, 8]]) {
     const x = POND.x + rx, y = POND.y + 2;
-    P(g, x, y - h, 1, h, snow ? '#8a9a8a' : '#4a8a30');
-    if (h > 9) { P(g, x, y - h - 1, 2, 4, snow ? '#e0e8f0' : '#6a4020'); P(g, x, y - h + 3, 1, 2, '#4a8a30'); }
+    const reed = snow ? '#8a9a8a' : L.key === 'spring-late' || L.key === 'summer' ? '#4a8a30' : L.key === 'fall-early' ? '#7a8a3a' : '#a08a5a';
+    P(g, x, y - h, 1, h, reed);
+    if (h > 9) { P(g, x, y - h - 1, 2, 4, snow ? '#e0e8f0' : L.melt ? '#c8b8a0' : '#6a4020'); P(g, x, y - h + 3, 1, 2, reed); }
   }
   for (const [rx, ry] of [[-17, 6], [15, 7], [-6, 9], [5, -9]]) {
     const x = POND.x + rx, y = POND.y + ry;
@@ -2544,14 +2730,14 @@ function* buildLandSteps(snow, season = 'summer') {
     for (let deg = AMPHI.a0 + 2; deg <= AMPHI.a1 - 2; deg += 9) {
       const t = (deg * Math.PI) / 180, x = Math.round(AMPHI.x + back * Math.cos(t)), y = Math.round(AMPHI.y + back * AMPHI.squash * Math.sin(t));
       if (snow) { P(g, x - 2, y - 1, 5, 2, '#ffffff'); continue; }
-      tpl(g, ['g..g.g', '.gGgG.', 'gGGGGg'], x - 3, y - 3, { g: hexG[0], G: season === 'winter' ? '#8a7a50' : '#5aa840' });
-      if (season === 'winter') continue;
+      tpl(g, ['g..g.g', '.gGgG.', 'gGGGGg'], x - 3, y - 3, { g: hexG[0], G: season === 'winter' || L.leaves > 1 ? '#8a7a50' : L.melt ? '#7a8a48' : '#5aa840' });
+      if (!L.bloom) continue;
       const col = ['#f05a7a', '#f8e060', '#c890f8', '#ffffff'][Math.floor(R3() * 4)];
       if (R3() < 0.7) { P(g, x - 1, y - 5, 1, 1, col); P(g, x + 2, y - 4, 1, 1, col); P(g, x, y - 6, 1, 1, '#f8d030'); }
     }
   }
 
-  if (season !== 'winter' || snow) drawBackFarm(g, snow);
+  if (season !== 'winter' || snow) drawBackFarm(g, snow, L.key);
 
   yield;
   // Trees and props are separate sprites, sorted by depth with everything that moves.
@@ -2562,7 +2748,7 @@ function* buildLandSteps(snow, season = 'summer') {
     props.push({ cv: pc, x: bx, y: by, sortY });
   };
   const tree = (kind, x, y, r, seed) => {
-    const t = makeTree(kind, r, seed, snow, season), X = x * S, Y = y * S;
+    const t = makeTree(kind, r, seed, snow, L.key), X = x * S, Y = y * S;
     ellipse(g, X, Y, Math.round(t.r * 0.7), 3, 'rgba(16,40,20,0.3)');
     props.push({ cv: t.cv, x: X - t.ax, y: Y - t.ay, sortY: y });
   };
@@ -2581,7 +2767,7 @@ function* buildLandSteps(snow, season = 'summer') {
   for (const [bx, by, bw] of [[FX - 18, FPY - 20, 36], [FX - 70, FPY + 21, 20], [FX + 50, FPY + 23, 20]]) prop(bx - 2, by - 12, bw + 4, 14, by / S, (pg) => drawBench(pg, bx, by, bw, snow));
   for (const [lx, ly] of LAMPS) prop(lx - 6, ly - 46, 12, 48, ly / S, (pg) => drawLamp(pg, lx, ly));
   SHRUBS.forEach((sh, i) => {
-    const pr = shrubProp(sh, snow, season, false);
+    const pr = shrubProp(sh, snow, L.key, false);
     pr.shrub = i; // landscapers swap in a trimmed copy per card (see _staticItems)
     props.push(pr);
   });
@@ -2739,16 +2925,35 @@ function makeStage(snow) {
   return { cv: c, x: ox, y: oy };
 }
 
-function drawBackFarm(g, snow, season) {
+// Furrows in early spring, seedlings in late spring, a full garden in summer, corn and pumpkins ready to
+// harvest in early fall, stubble and corn shocks after the harvest.
+function drawBackFarm(g, snow, look) {
+  const L = lookOf(look);
   const CAB = ['.ggg.', 'gGHGg', 'gGGGd', '.ddd.'];
   const CAR = ['H.H', '.g.', '.o.'];
+  const PUMP = ['.s.', 'oOo', 'dod'];
+  const SHOCK = ['..y..', '.yYy.', '.yYy.', 'yyYyd', 'yYYyd', 'dd.dd'];
   for (let k = 0; k < 5; k++) {
     const yb = FARM.y0 + 6 * k + 3;
+    if (!snow && (L.melt || L.key === 'spring-late' || L.leaves > 1)) { P(g, FARM.x0 + 2, yb, FARM.x1 - FARM.x0 - 5, 1, '#3a2216'); P(g, FARM.x0 + 2, yb - 1, FARM.x1 - FARM.x0 - 5, 1, '#9a6a42'); }
     for (let cx = FARM.x0 + 4 + (k % 2) * 4; cx < FARM.x1 - 3; cx += 8) {
       if (snow) { P(g, cx - 2, yb - 1, 4, 1, '#ffffff'); continue; }
+      if (L.melt) continue; // freshly turned furrows
+      if (L.key === 'spring-late') { tpl(g, ['g.g', '.G.'], cx - 1, yb - 2, { g: '#7ac850', G: '#3a8a30' }); continue; }
+      if (L.leaves > 1) {
+        if (k === 0 && (cx - FARM.x0) % 16 < 8) tpl(g, SHOCK, cx - 2, yb - 6, { y: '#d8b860', Y: '#b8944a', d: '#7a5a30' });
+        else { P(g, cx - 1, yb - 2, 1, 2, '#c8a860'); P(g, cx + 1, yb - 1, 1, 1, '#a88a50'); }
+        continue;
+      }
       if (k === 0) {
+        if (L.key === 'fall-early') { // drying corn with ears
+          P(g, cx, yb - 11, 1, 11, '#b8a050'); P(g, cx + 1, yb - 7, 2, 1, '#c8b060'); P(g, cx - 2, yb - 9, 2, 1, '#9a8a40'); P(g, cx + 1, yb - 6, 1, 2, '#e8c860');
+          continue;
+        }
         P(g, cx, yb - 9, 1, 9, '#3a8a30'); P(g, cx + 1, yb - 5, 2, 1, '#5aaa40');
         P(g, cx - 1, yb - 12, 3, 3, '#f8c830'); P(g, cx, yb - 11, 1, 1, '#7a4a20'); P(g, cx - 2, yb - 11, 1, 1, '#f8c830'); P(g, cx + 2, yb - 11, 1, 1, '#f8c830');
+      } else if (L.key === 'fall-early' && k % 2) {
+        P(g, cx - 3, yb, 7, 1, '#4a6a28'); tpl(g, PUMP, cx - 1, yb - 2, { s: '#3a5a20', o: '#e07a28', O: '#f8a040', d: '#a84a18' });
       } else if (k % 2) tpl(g, CAB, cx - 2, yb - 3, { G: '#5cb040', H: '#b0e878', g: '#3a8030', d: '#265a24' });
       else tpl(g, CAR, cx - 1, yb - 2, { H: '#8ad860', g: '#3a8a30', o: '#e07a28' });
     }
@@ -2840,11 +3045,20 @@ function drawStool(g, x, y) {
   line(g, x - 2, y - 3, x - 3, y, '#3a3a46'); line(g, x + 2, y - 3, x + 3, y, '#3a3a46');
 }
 
-// Bistro table under a striped umbrella; drawn in front of the people sitting at it.
-function makeCafeTable(color) {
+// Bistro table under a striped umbrella (furled through the cold months); drawn in front of the people
+// sitting at it.
+function makeCafeTable(color, closed = false) {
   const c = mk(42, 52), g = c.getContext('2d'), ax = 21, by = 49, st = ramp(color);
   P(g, ax - 1, by - 42, 2, 34, '#8a8e98'); P(g, ax - 1, by - 42, 1, 34, '#c8ccd4');
-  for (let r = 0; r < 8; r++) {
+  if (closed) {
+    // the canopy folded down around the pole and tied
+    for (let r = 0; r < 16; r++) {
+      const half = r < 2 ? 1 : r < 13 ? 2 : 1;
+      for (let x = -half; x <= half; x++) P(g, ax + x, by - 47 + r, 1, 1, (r + x) % 4 === 0 ? '#fbf6ee' : x > 0 ? st.d : x < 0 ? st.l : st.m);
+    }
+    P(g, ax - 2, by - 38, 5, 1, '#5a4a3a');
+  }
+  for (let r = 0; r < (closed ? 0 : 8); r++) {
     const half = 6 + Math.round(r * 1.9);
     for (let x = -half; x <= half; x++) {
       const seg = Math.floor(((x / half) + 1) * 3) % 2;
@@ -2852,7 +3066,7 @@ function makeCafeTable(color) {
       P(g, ax + x, by - 46 + r, 1, 1, seg ? (shade === 'd' ? '#d8d0c4' : '#fbf6ee') : st[shade]);
     }
   }
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (closed ? 0 : 6); i++) {
     const sx = ax - 18 + i * 6 + 3, col = i % 2 ? '#fbf6ee' : st.m;
     P(g, sx - 3, by - 38, 6, 1, col); P(g, sx - 2, by - 37, 4, 1, col);
   }
@@ -2914,6 +3128,47 @@ function makePot() {
   P(g, ax - 6, by - 5, 2, 3, pt.d); P(g, ax + 5, by - 5, 2, 3, pt.d);
   outline(c);
   return { cv: c, ax, by };
+}
+
+/* ---------- seasonal props ---------- */
+
+// A raked pile of fall leaves, n = 1..3 (bigger each time someone rakes).
+function makeLeafPile(n, seed) {
+  const rx = 4 + n * 3, ry = 1 + n * 1.5, w = rx * 2 + 6, h = Math.ceil(ry * 2) + 5, c = mk(w, h), g = c.getContext('2d');
+  const cx = w >> 1, by = h - 3, cols = ['#5a2a10', '#8a4a18', '#a86a14', '#c0501c', '#d8a020', '#ecc038'];
+  for (let y = Math.floor(by - ry * 2); y <= by; y++) {
+    for (let x = cx - rx; x <= cx + rx; x++) {
+      const nx = (x - cx) / rx, ny = (y - by) / (ry * 2), d = nx * nx + ny * ny + (hash2(x, y, seed + 5) - 0.5) * 0.35;
+      if (ny > 0 || d > 1) continue;
+      const lit = 0.55 - nx * 0.35 - ny * 0.25 - (d > 0.7 ? 0.25 : 0) + (hash2(y, x, seed + 9) - 0.5) * 0.7;
+      P(g, x, y, 1, 1, cols[Math.max(0, Math.min(5, Math.floor(lit * 6)))]);
+    }
+  }
+  for (let k = 0; k < n * 4; k++) P(g, cx + Math.round((hash2(k, 1, seed) - 0.5) * rx * 2.6), by + 1 - Math.round(hash2(k, 2, seed) * 2), 1, 1, cols[2 + (k % 3)]); // strays
+  outline(c, '#4a2410');
+  return { cv: c, ax: cx, by };
+}
+
+// The kids' snowman: base, then body, then a head with coal eyes, a carrot nose, stick arms and a scarf.
+function makeSnowman(n) {
+  const c = mk(30, 34), g = c.getContext('2d'), cx = 15, by = 31;
+  const ball = (y, r) => {
+    ellipse(g, cx, y, r, r * 0.9, '#a8b8d4'); ellipse(g, cx - 1, y - 1, r - 1, r * 0.9 - 1, '#dce6f4');
+    ellipse(g, cx - 2, y - 2, Math.max(1, r - 3), Math.max(1, r * 0.9 - 3), '#ffffff');
+  };
+  ball(by - 6, 7);
+  if (n >= 2) ball(by - 16, 5);
+  if (n >= 3) {
+    line(g, cx - 5, by - 17, cx - 11, by - 22, '#5a3a22', 1); line(g, cx + 5, by - 17, cx + 10, by - 21, '#5a3a22', 1);
+    P(g, cx - 12, by - 23, 1, 1, '#5a3a22'); P(g, cx + 10, by - 22, 1, 1, '#5a3a22');
+    ball(by - 24, 3.6);
+    P(g, cx - 5, by - 21, 10, 2, '#c83a3a'); P(g, cx + 2, by - 19, 2, 4, '#c83a3a'); P(g, cx - 5, by - 21, 10, 1, '#e86a5a');
+    P(g, cx - 2, by - 26, 1, 1, '#22222a'); P(g, cx + 1, by - 26, 1, 1, '#22222a');
+    P(g, cx, by - 25, 3, 1, '#f08a28');
+    for (const y of [by - 15, by - 12]) P(g, cx, y, 1, 1, '#22222a');
+  }
+  outline(c, '#5a6a8a');
+  return { cv: c, ax: cx, by };
 }
 
 /* ---------- event props ---------- */
@@ -3210,6 +3465,9 @@ const DAY_MOODS = ['morning', 'work', 'meal'];
 const CART_AT = { x: 154, y: 116.6 };
 const MULE_LEAD = 16; // the merchant walks at the mule's head, this far ahead of the cart's centre
 const SCULPT_AT = { x: 70, y: 86.6 };
+// Seasonal yard spots (sim units), on open grass off the paths: leaf piles in fall, the kids' snowman.
+const LEAF_SPOTS = [[76, 96], [68, 90], [132, 95], [172, 93]];
+const SNOWMAN_AT = { x: 122, y: 88 };
 const FAIR_AT = { tent: { x: 142.5, y: 114.8 }, carousel: { x: 155, y: 121.6 }, stall: { x: 167, y: 115.4 } };
 const PRUNE_TREES = [[160, 70], [197, 71]];
 
@@ -4360,6 +4618,7 @@ class PixelVillageCard extends HTMLElement {
     this._nextGuest = 0;
     this._initAnimals(g);
     this._particles = [];
+    this._piles = LEAF_SPOTS.map(() => 0); this._snowman = 0; this._melt = 0; this._leafCount = 0; this._hits = [];
     this._screen = 0;
     this._popcorn = false;
     this._sign = 0; // 2 = the BACK SOON sign hangs on the amphitheater screen
@@ -4460,7 +4719,10 @@ class PixelVillageCard extends HTMLElement {
     }
     this._weather = readWeather(this.previewWeather ?? (wEnt ? states[wEnt]?.state : ''));
     this._phase = this._phaseFor(h);
-    this._season = this.previewSeason || seasonOf(this._now(), this._hass?.config?.latitude < 0);
+    const south = this._hass?.config?.latitude < 0, now = this._now();
+    this._look = this.previewSeason ? lookOf(this.previewSeason) : seasonLook(now, south);
+    this._season = this._look.season;
+    this._decor = decorOf(this._look, now, south);
     this._hourNow = h;
 
     if (mode !== this._mode) {
@@ -4687,6 +4949,7 @@ class PixelVillageCard extends HTMLElement {
     const ev = this._event, out = [];
     if (ev?.E.blocks) out.push(...ev.E.blocks(this, ev));
     if (this._display && ev?.kind !== 'artists') out.push(...EVENTS.artists.blocks(this, null));
+    if (this._snowman > 0) out.push([SNOWMAN_AT.x - 2.5, SNOWMAN_AT.y - 1.5, SNOWMAN_AT.x + 2.5, SNOWMAN_AT.y + 0.6]);
     return out;
   }
 
@@ -4711,6 +4974,9 @@ class PixelVillageCard extends HTMLElement {
     };
     if (ev?.E.props) ev.E.props(this, ev, add);
     if (this._display && ev?.kind !== 'artists') EVENTS.artists.props(this, null, add);
+    // seasonal: leaf piles (anyone at the same depth stands on or in front of them) and the snowman
+    if (!this._landSnow) this._piles.forEach((n, i) => { if (n) add(LEAF_SPOTS[i][0], LEAF_SPOTS[i][1], LEAF_SPOTS[i][1] - 0.6, this._eventArt(`pile${n}|${i}`, () => makeLeafPile(n, i))); });
+    if (this._snowman) add(SNOWMAN_AT.x, SNOWMAN_AT.y, SNOWMAN_AT.y, this._eventArt(`snowman${this._snowman}`, () => makeSnowman(this._snowman)));
   }
 
   _trimToday() {
@@ -5016,7 +5282,7 @@ class PixelVillageCard extends HTMLElement {
           break;
         }
         case 'bird': {
-          if (night || this._weather.rain) { a.hidden = true; break; }
+          if (night || this._weather.rain || (this._season === 'winter' && a.flock >= 3)) { a.hidden = true; break; } // fewer birds in winter
           if (a.hidden) { a.hidden = false; a.state = 'perch'; this._placeAnimal(a); }
           const scared = near(a, people, 6);
           if (scared || a.t <= 0) {
@@ -5146,6 +5412,8 @@ class PixelVillageCard extends HTMLElement {
         return { x: W + 12, y: ENTRANCE[1] + rand(-1, 1), gone: true, action: 'gone', dur: 60 };
       }
       case 'morning':
+        // after a snowfall the first job is clearing the paths
+        if (this._landSnow && job !== 'cook' && job !== 'child' && r < 0.4) return this._shovelPlan(v);
         if (job === 'cook') return cook();
         if (job === 'carrier') return this._carrierPlan(v);
         if (r < 0.3) return cafe('sip', rand(8, 14));
@@ -5179,6 +5447,10 @@ class PixelVillageCard extends HTMLElement {
       }
       default: // work
         if (this._weather.heavy || (this._weather.rain && r < 0.35)) return home(rand(15, 30));
+        {
+          const chore = this._seasonChore(v, { chat });
+          if (chore) return chore;
+        }
         if (job !== 'cook' && Math.random() < (job === 'child' ? 0.35 : 0.12)) {
           const look = this._eventVisit(v);
           if (look) return look;
@@ -5197,7 +5469,7 @@ class PixelVillageCard extends HTMLElement {
           case 'cook':
             if (r < 0.4) return { ...BARISTA, face: -1, action: 'serve', dur: rand(8, 14) };
             if (r < 0.65) return { x: HOUSES[2].door.x + 6, y: HOUSES[2].base + 3, face: -1, action: 'sweep', dur: rand(6, 10) };
-            if (r < 0.85) return { ...farmSpot(), face: pick([-1, 1]), action: 'farm', dur: rand(5, 8) };
+            if (r < 0.85 && this._season !== 'winter' && !this._landSnow) return { ...farmSpot(), face: pick([-1, 1]), action: 'farm', dur: rand(5, 8) };
             return chat();
           case 'bard':
             if (r < 0.5) return { ...wander(), action: 'play', dur: rand(6, 12) };
@@ -5212,10 +5484,112 @@ class PixelVillageCard extends HTMLElement {
 
   _carrierPlan(v) {
     if (!v.water) return { x: WELL.x + 7, y: WELL.y, face: -1, action: 'fetch', dur: 3, done: () => { v.water = true; } };
-    const dest = Math.random() < 0.6
+    // the garden needs the most water in late spring and summer, none once it's put to bed for the winter
+    const L = this._look, toFarm = this._season === 'winter' || L?.melt ? 0 : L?.key === 'summer' || L?.key === 'spring-late' ? 0.75 : 0.5;
+    const dest = Math.random() < toFarm
       ? farmSpot()
       : { x: FIRE.x - 7, y: FIRE.y + 3 };
     return { ...dest, face: pick([-1, 1]), carry: 'bucket', action: 'water', dur: 2.5, done: () => { v.water = false; } };
+  }
+
+  /* ----- seasonal chores ----- */
+
+  // A seasonal job for a resident during the work day, or null for the usual routine.
+  _seasonChore(v, { chat }) {
+    const L = this._look, job = v.job, r = Math.random();
+    if (!L) return null;
+    if (v.harvested) { // bring the crate of pumpkins down to the tavern
+      const d = HOUSES[2].door;
+      return { x: d.x + 5, y: HOUSES[2].base + 3, face: -1, carry: 'pumpkins', drop: true, action: 'idle', dur: 1.5, done: () => { v.harvested = false; } };
+    }
+    if (this._landSnow) {
+      if (job === 'child') return this._snowman < 3 && r < 0.5 ? this._snowmanPlan(v) : r < 0.8 ? this._snowballPlan(v) : null;
+      if (job === 'farmer') return r < 0.5 ? this._shovelPlan(v) : this._firewoodPlan(v); // nothing to farm under the snow
+      return r < (job === 'cook' ? 0.25 : 0.4) ? this._shovelPlan(v) : null;
+    }
+    switch (L.season) {
+      case 'fall':
+        if (job === 'child') return r < 0.45 ? this._leapPlan(v) : null;
+        if (job === 'farmer' && L.key === 'fall-early' && r < 0.5) {
+          return { ...farmSpot(), face: pick([-1, 1]), action: 'harvest', dur: rand(4, 6), done: () => { v.harvested = true; } };
+        }
+        if (job === 'woodcutter') return r < 0.3 ? this._firewoodPlan(v) : null;
+        if (job === 'cook' || job === 'carrier' || job === 'bard' || job === 'farmer') return r < 0.3 ? this._rakePlan(v) : null;
+        return null;
+      case 'winter': // the garden is asleep: the farmer helps with the firewood
+        if (job === 'woodcutter') return r < 0.35 ? this._firewoodPlan(v) : null;
+        if (job === 'farmer') return r < 0.6 ? this._firewoodPlan(v) : chat();
+        return null;
+      case 'spring':
+        if (job === 'farmer' && r < 0.4) return { ...farmSpot(), face: pick([-1, 1]), action: 'sow', dur: rand(5, 9) };
+        if ((job === 'cook' || job === 'bard') && L.key === 'spring-late' && r < 0.15) {
+          // scattering wildflower seed along a front fence
+          const h = pick(HOUSES), side = pick([-1, 1]);
+          return { x: h.door.x + side * 8, y: h.base + 3, face: side, action: 'sow', dur: rand(4, 7) };
+        }
+        return null;
+    }
+    return null;
+  }
+
+  _shovelPlan(v) {
+    const h = HOUSES[v.home ?? 2] || HOUSES[2];
+    return { x: h.door.x + rand(-3, 3), y: h.base + rand(3.5, 5), face: pick([-1, 1]), action: 'shovel', dur: rand(6, 11) };
+  }
+
+  _firewoodPlan(v) {
+    const h = pick(HOUSES);
+    return { x: h.door.x + 5, y: h.base + 3, face: -1, carry: 'log', drop: true, action: 'idle', dur: 1.5 };
+  }
+
+  _rakePlan(v) {
+    const piles = this._piles, i = Math.floor(Math.random() * LEAF_SPOTS.length), [px, py] = LEAF_SPOTS[i], side = pick([-1, 1]);
+    return { x: px + side * 6, y: py + rand(-0.5, 0.5), face: -side, action: 'rake', pile: i, dur: rand(6, 10), done: () => { piles[i] = Math.min(3, piles[i] + 1); } };
+  }
+
+  _leapPlan(v) {
+    const piles = this._piles, full = piles.map((n, i) => i).filter((i) => piles[i] >= 2);
+    if (!full.length) return null;
+    const i = pick(full), [px, py] = LEAF_SPOTS[i];
+    return { x: px + rand(-0.5, 0.5), y: py + 0.3, face: pick([-1, 1]), action: 'leap', pile: i, run: true, dur: rand(2, 3), done: () => { piles[i] = Math.max(0, piles[i] - 1); } };
+  }
+
+  _snowmanPlan(v) {
+    const side = this._snowman >= 1 ? pick([-1, 1]) : -1;
+    return { x: SNOWMAN_AT.x + side * 5, y: SNOWMAN_AT.y + 0.4, face: -side, action: 'snowman', dur: rand(5, 8), done: () => { this._snowman = Math.min(3, this._snowman + 1); this._melt = 0; } };
+  }
+
+  _snowballPlan(v) {
+    const others = this._villagers.filter((o) => o !== v && !o.inside && !o.gone && !o.walking && !o.guest && o.y > HORIZON + 10);
+    if (!others.length) return null;
+    const o = others.find((x) => x.job === 'child') || pick(others), side = o.x > W - 20 ? -1 : o.x < 20 ? 1 : pick([-1, 1]);
+    const [x, y] = freeSpot(o.x + side * 13, o.y + rand(-1, 1));
+    return { x, y, face: -side, action: 'throw', target: o, dur: rand(3, 5) };
+  }
+
+  // Leaf piles and the snowman between plans: piles go once fall is over, the snowman melts without snow.
+  _tickSeason(dt) {
+    for (let i = this._hits.length - 1; i >= 0; i--) { // snowballs landing
+      const { o, t } = this._hits[i];
+      if (this._t < t) continue;
+      this._hits.splice(i, 1);
+      if (o.inside || o.gone) continue;
+      o.bubble = { g: 'bang', c: '#3a6ad0', t: 0.8 };
+      for (let k = 0; k < 4; k++) this._spawn({ x: o.x, y: o.y - 6, vx: rand(-10, 10), vy: rand(-14, -4), life: 0.4, c: '#ffffff', grav: true, layer: 1 });
+    }
+    if (this._season !== 'fall' && this._piles.some((n) => n)) this._piles.fill(0);
+    if (this._snowman > 0 && !this._landSnow && (this._melt += dt) > 40) { this._melt = 0; this._snowman--; }
+  }
+
+  // Leaves drifting down from the aspens and oaks in fall.
+  _fallingLeaves(dt) {
+    const L = this._look;
+    if (L?.season !== 'fall' || this._landSnow || this._weather.heavy) return;
+    const rate = (L.leaves > 1 ? 0.9 : 0.5) * (this._weather.wind ? 2.5 : 1);
+    if (Math.random() > rate * dt || this._leafCount >= 8) return;
+    const src = Math.random() < 0.7 ? pick([[160, 70, 12], [88, 64, 10], [197, 71, 10]]) : (() => { const sh = pick(SHRUBS.filter(([k]) => k === 'gambel')); return [sh[1] / S, sh[2] / S, 4]; })();
+    const [tx, ty, hgt] = src, fallH = rand(3, hgt), vy = rand(2.5, 4);
+    this._spawn({ x: tx + rand(-4, 4), y: ty - fallH, vx: rand(0.5, 2) * (this._weather.wind ? 3 : 1), vy, life: fallH / vy, c: pick(['#f4c838', '#d8a020', '#c0501c', '#e8b830']), layer: 0, leaf: true });
   }
 
   _think(v) {
@@ -5311,7 +5685,8 @@ class PixelVillageCard extends HTMLElement {
     HOUSES.forEach((h, i) => {
       const fx = this._houseFx[i], o = occ[i];
       const lit = this._isLit(i, o, dark);
-      const smoky = lit || mode === 'morning' || (this._weather.snow && o.inside) || (h.tavern && (mode === 'meal' || mode === 'party'));
+      const cold = this._season === 'winter' || this._look?.key === 'fall-late' || this._look?.melt; // the stove's lit all day
+      const smoky = lit || mode === 'morning' || ((this._weather.snow || cold) && o.inside) || (h.tavern && (mode === 'meal' || mode === 'party' || cold));
       o.lit = lit;
       if (smoky && (fx.smoke -= dt) <= 0) {
         fx.smoke = rand(0.35, 0.6);
@@ -5335,14 +5710,18 @@ class PixelVillageCard extends HTMLElement {
 
     // particles (compacted in place)
     const ps = this._particles;
-    let n = 0;
+    let n = 0, leaves = 0;
     for (const p of ps) {
       p.life -= dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.grav) p.vy += 60 * dt;
+      if (p.leaf) { p.x += Math.sin(p.life * 5) * 3 * dt; leaves++; } // leaves rock side to side as they fall
       if (p.life > 0) ps[n++] = p;
     }
     ps.length = n;
+    this._leafCount = leaves;
+    this._tickSeason(dt);
+    this._fallingLeaves(dt);
 
     // sky
     for (const c of this._clouds) {
@@ -5373,6 +5752,37 @@ class PixelVillageCard extends HTMLElement {
         v.fxT = 0.12;
         this._spawn({ x: hx + v.face, y: v.y - 3, vx: v.face * 4, vy: 4, life: 0.4, c: '#6ab0f0', grav: true, layer: 0 });
         break;
+      case 'rake': {
+        v.fxT = 0.35;
+        const [px, py] = LEAF_SPOTS[v.plan?.pile ?? 0];
+        this._spawn({ x: hx + v.face * 3, y: v.y - 0.5, vx: (px - hx) * 1.2, vy: -2, life: 0.6, c: pick(['#f4c838', '#c0501c', '#d8a020']), layer: 0 });
+        break;
+      }
+      case 'leap':
+        v.fxT = 0.5; v.jumpT = 0.4;
+        for (let i = 0; i < 5; i++) this._spawn({ x: v.x + rand(-2, 2), y: v.y - 1, vx: rand(-14, 14), vy: rand(-28, -14), life: rand(0.5, 0.9), c: pick(['#f4c838', '#c0501c', '#d8a020', '#a86a14']), grav: true, layer: 1 });
+        break;
+      case 'shovel':
+        v.fxT = 0.75;
+        for (let i = 0; i < 3; i++) this._spawn({ x: hx + v.face * 4, y: v.y - 3, vx: v.face * rand(8, 16), vy: rand(-22, -12), life: 0.5, c: i ? '#ffffff' : '#c8d4ec', grav: true, layer: 0 });
+        break;
+      case 'snowman':
+        v.fxT = 0.6;
+        this._spawn({ x: SNOWMAN_AT.x + rand(-1.5, 1.5), y: SNOWMAN_AT.y - rand(2, 5), vx: rand(-6, 6), vy: rand(-12, -6), life: 0.4, c: '#ffffff', grav: true, layer: 0 });
+        break;
+      case 'sow':
+        v.fxT = 0.5;
+        for (let i = 0; i < 3; i++) this._spawn({ x: hx + v.face * 3, y: v.y - 6, vx: v.face * rand(6, 14), vy: rand(-8, -2), life: 0.45, c: '#d8c088', grav: true, layer: 0 });
+        break;
+      case 'throw': {
+        v.fxT = 2;
+        const o = v.plan?.target;
+        if (!o || o.inside || o.gone) break;
+        const tf = 0.6, dx = o.x - (v.x + v.face * 3), dy = o.y - 6 - (v.y - 9);
+        this._spawn({ x: v.x + v.face * 3, y: v.y - 9, vx: dx / tf, vy: (dy - 30 * tf * tf) / tf, life: tf, c: '#ffffff', grav: true, layer: 1 });
+        this._hits.push({ o, t: this._t + tf });
+        break;
+      }
       case 'sweep':
         v.fxT = 0.4;
         this._spawn({ x: hx + v.face * 2, y: v.y, vx: v.face * 6, vy: -3, life: 0.6, c: '#c8b088', layer: 0 });
@@ -5538,11 +5948,12 @@ class PixelVillageCard extends HTMLElement {
 
   _buildBg() {
     const w = this._weather, ph = this._phase;
-    if (this._landSnowWant !== w.snow || this._landSeason !== this._season || !this._landKey) {
-      const landKey = `${w.snow ? 'snow' : 'green'}|${this._season}`;
+    const look = this._look?.key || 'summer';
+    if (this._landSnowWant !== w.snow || this._landSeason !== look || !this._landKey) {
+      const landKey = `${w.snow ? 'snow' : 'green'}|${look}`;
       // built a few ms per frame; until it's ready the previous land (or just the sky) stays up
-      const L = sharedLand(w.snow, this._season, this._land ? 6 : 12);
-      if (L) { this._useLand(L, landKey, w.snow); this._landSnowWant = w.snow; this._landSeason = this._season; }
+      const L = sharedLand(w.snow, look, this._land ? 6 : 12);
+      if (L) { this._useLand(L, landKey, w.snow); this._landSnowWant = w.snow; this._landSeason = look; }
     }
     // the sky only depends on the time of day and the cloud cover
     if (this._bgPhase === ph && this._bgOver === w.overcast && this._bgKey) return;
@@ -5608,10 +6019,18 @@ class PixelVillageCard extends HTMLElement {
   // Houses, props, tables and the stage never move: build their depth entries once and keep them sorted.
   // `o` keeps the original draw order for equal depths.
   _staticItems(snow) {
-    if (this._static && this._staticSnow === snow) return this._static;
+    const decor = this._decor || 'bloom';
+    if (this._static && this._staticSnow === snow && this._staticDecor === decor) return this._static;
     const ctx = this._ctx, a = this._art();
     const stage = (sharedArt.stages[snow ? 1 : 0] ||= makeStage(snow));
-    const houses = (sharedArt.houses[snow ? 1 : 0] ||= HOUSES.map((h) => makeHouse(h, snow)));
+    // the last two house sets stay cached (green and snowy for today's decorations)
+    const hk = `${snow ? 1 : 0}|${decor}`;
+    if (!sharedArt.houses[hk]) {
+      const keys = Object.keys(sharedArt.houses);
+      if (keys.length >= 2) delete sharedArt.houses[keys[0]];
+      sharedArt.houses[hk] = HOUSES.map((h) => makeHouse(h, snow, decor));
+    }
+    const houses = sharedArt.houses[hk];
     // g() gives each item's sprite and where it lands, so the light redraw can tell who is in front of whom
     const stageG = [stage.cv, stage.x, stage.y, false];
     const items = [{ y: 112.5, o: 2000, d: () => { ctx.drawImage(stage.cv, stage.x, stage.y); this._drawScreen(ctx); }, g: () => stageG }];
@@ -5625,18 +6044,18 @@ class PixelVillageCard extends HTMLElement {
       items.push({ y: pr.sortY, o: 6000 + i, lit, d: () => ctx.drawImage(cv(), pr.x, pr.y), g: () => { g[0] = cv(); return g; } });
     });
     TABLES.forEach(([tx, ty], i) => {
-      const spr = this._art().tables[i], g = [spr.cv, tx - spr.ax, ty - spr.by, false];
+      const spr = this._table(i), g = [spr.cv, tx - spr.ax, ty - spr.by, false];
       items.push({ y: (ty + 3) / S, o: 7000 + i, d: () => this._drawTable(ctx, i, tx, ty), g: () => g });
     });
     items.sort(byDepth);
-    this._staticSnow = snow;
+    this._staticSnow = snow; this._staticDecor = decor;
     return (this._static = items);
   }
 
   // A landscaped copy of a shrub, per card and season (the shared land props never change).
   _trimmedShrub(i) {
-    const key = `shrub${i}|${this._season}`;
-    return this._eventArt(key, () => shrubProp(SHRUBS[i], false, this._season, true)).cv;
+    const look = this._look?.key || 'summer', key = `shrub${i}|${look}`;
+    return this._eventArt(key, () => shrubProp(SHRUBS[i], false, look, true)).cv;
   }
 
   _render() {
@@ -5739,8 +6158,15 @@ class PixelVillageCard extends HTMLElement {
     return this._seats?.get(i);
   }
 
+  // Café table sprite; the umbrellas stay furled from December until May.
+  _table(i) {
+    const a = this._art();
+    if (this._decor !== 'winter' && this._decor !== 'bare') return a.tables[i];
+    return (a.tablesClosed ||= TABLES.map(([, , c]) => makeCafeTable(c, true)))[i];
+  }
+
   _drawTable(ctx, i, tx, ty) {
-    const spr = this._art().tables[i];
+    const spr = this._table(i);
     ctx.drawImage(spr.cv, tx - spr.ax, ty - spr.by);
     for (const side of [0, 1]) {
       const v = this._seated(i * 2 + side);
