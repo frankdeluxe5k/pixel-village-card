@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
 
-export const DEFAULT_BASE = 'f21890d';
+export const DEFAULT_BASE = '555ddb7';
 
 export function baselineJs(ref, entry = 'src/index.js', globalName) {
   if (ref.includes(':')) return execSync(`git show ${ref}`, { maxBuffer: 1 << 26 }).toString();
