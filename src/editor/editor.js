@@ -55,7 +55,7 @@ export class CompanionVillageCardEditor extends HTMLElement {
     c.triggers = (c.triggers || []).map(cleanReaction).filter((t) => t.entity && t.mode);
     if (!c.triggers.length) delete c.triggers;
     // weather_entity: false means "no weather" and must survive; only empty values are dropped
-    for (const k of ['title', 'weather_entity', 'mode_entity']) if (c[k] === '' || c[k] == null) delete c[k];
+    for (const k of ['title', 'weather_entity', 'mode_entity', 'puppy_born']) if (c[k] === '' || c[k] == null) delete c[k];
     if (c.sun_entity === 'sun.sun' || !c.sun_entity) delete c.sun_entity;
     for (const k of ['visitors', 'animals', 'show_status', 'events']) if (c[k] === true) delete c[k];
     if (c.event_frequency === 'daily' || !c.event_frequency) delete c.event_frequency;
@@ -140,12 +140,13 @@ export class CompanionVillageCardEditor extends HTMLElement {
           { value: 'rare', label: 'Rarely (a couple a week)' }, { value: 'daily', label: 'About once a day' }, { value: 'often', label: 'Often (a few a day)' },
         ] } } },
       ] },
+      { name: 'puppy_born', selector: { date: {} } },
       { name: 'show_status', selector: { boolean: {} } },
       { name: 'fps', selector: { number: { min: 2, max: 30, step: 1, mode: 'box' } } },
     ], {
       title: cfg.title ?? '', villagers: cfg.villagers ?? DEFAULT_VILLAGERS, visitors: cfg.visitors !== false, animals: cfg.animals !== false,
       events: cfg.events !== false, event_frequency: cfg.event_frequency ?? 'daily',
-      show_status: cfg.show_status !== false, fps: cfg.fps ?? 15,
+      puppy_born: cfg.puppy_born ?? '', show_status: cfg.show_status !== false, fps: cfg.fps ?? 15,
     }, (v) => { Object.assign(this._config, v); this._emit(); }));
 
     const env = this._section('Surroundings', 'The village follows the sun and the weather. A mood helper lets automations set the mood directly.');

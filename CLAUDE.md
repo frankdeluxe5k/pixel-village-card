@@ -222,7 +222,12 @@ things, plus a few one-time setup statements on its own data (house geometry, pa
 - People: 9 residents by default (`DEFAULT_VILLAGERS` in `content/jobs.js`: farmer, cook, woodcutter, water
   carrier, bard, kid, handyman, grandmother (`elder`), a second kid; a tenth is a second farmer). Fixed looks
   in `LOOKS.fixed`: the handyman has a shaved head (`HAIR.bald`, no hair at all), a full beard and a beaming smile, burgundy shirt and grey trousers, tool
-  belt, with a German Shepherd (dog coat 2: black `saddle`, `prick` ears); the grandmother has a grey `bun`,
+  belt, with a German Shepherd (dog coat 2: black `saddle`, `prick` ears), or, when `puppy_born` is set, a
+  growing puppy instead (dog coat 3, `pup`: tan, black `mask` muzzle and tail tip, drawn by `drawPup` from the
+  `PUP` stage table in `art/animals.js`; `puppyStage()` in `card/animals.js` steps through `PUP_STAGES` in equal
+  steps from the birth date to `PUP_GROWN_DAYS`, re-checked once a minute; floppy ears that lift by stage 3;
+  `animalSprite(…, stage)` caches per stage). While small it does zoomies and spins (fading out with growth),
+  and when the handyman reflects at the statue it sits at his feet on the statue side; the grandmother has a grey `bun`,
   glasses, a cardigan and a long skirt (`skirt: 'long'`) and walks slower. 8 visitors who come
   and go, a mail carrier on a red bicycle (letters or, randomly, parcels), a 4-piece band for parties:
   young garage-rock kids (drums, bass, two guitars; swoopy/spiky hair, tees, flannel, stripes, studded

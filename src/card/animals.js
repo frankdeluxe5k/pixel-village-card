@@ -1,10 +1,24 @@
 // Card: animal behaviour and drawing.
-import { animalSprite } from '../art/animals.js';
+import { PUP_STAGES, animalSprite } from '../art/animals.js';
 import { S, W } from '../core/constants.js';
 import { lerp, pick, rand } from '../core/math.js';
 import { ENTRANCE, HOUSES } from '../world/layout.js';
 import { blocked, freeSpot, route } from '../world/nav.js';
 import { CAT_SPOTS, RABBIT_ZONES, TREE_BASES, birdSpot } from '../world/spots.js';
+
+export const PUP_GROWN_DAYS = 285; // a puppy reaches full size at about nine and a half months
+
+// `puppy_born` ("YYYY-MM-DD") as a local date, or null.
+export function puppyBorn(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s ?? '').trim());
+  return m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : null;
+}
+
+// The puppy's growth stage on a given day: equal steps from birth, full grown at PUP_GROWN_DAYS.
+export function puppyStage(born, now = Date.now()) {
+  const days = (now - born) / 864e5;
+  return days >= PUP_GROWN_DAYS ? PUP_STAGES - 1 : Math.max(0, Math.floor((days / PUP_GROWN_DAYS) * (PUP_STAGES - 1)));
+}
 
 export const animalMethods = {
   _initAnimals(rnd) {
@@ -17,7 +31,9 @@ export const animalMethods = {
     });
     for (let i = 0; i < 2; i++) add('dog', i, { owner: res[(i * 2) % res.length] });
     const handy = res.find((v) => v.job === 'handyman');
-    if (handy) add('dog', 2, { owner: handy }); // his German Shepherd
+    const born = puppyBorn(this._config.puppy_born);
+    if (handy && born !== null) add('dog', 3, { owner: handy, born, stage: puppyStage(born), stageAt: 0 }); // his puppy, growing day by day
+    else if (handy) add('dog', 2, { owner: handy }); // his German Shepherd
     add('cat', 0, { spot: 0 });
     add('rabbit', 0, { zone: 0 }); add('rabbit', 1, { zone: 1 }); add('rabbit', 0, { zone: 2 });
     add('squirrel', 0, { tree: 1 }); add('squirrel', 0, { tree: 3 });
@@ -76,6 +92,7 @@ export const animalMethods = {
       switch (a.type) {
         case 'dog': {
           const o = a.owner;
+          if (a.born !== undefined && this._t - a.stageAt > 60) { a.stage = puppyStage(a.born); a.stageAt = this._t; } // grows overnight
           if (a.play && !this._playOver(a)) { this._dogPlay(a, a.play, a.play.kid); break; } // playing with the kid
           if (o.gone) { a.hidden = a.hidden || (a.x > W + 4 || a.x < -4); if (!a.hidden && a.state !== 'run') this._goAnimal(a, W + 12, ENTRANCE[1] + 1, 20, 'run'); break; }
           if (a.hidden) { a.hidden = false; [a.x, a.y] = freeSpot(o.x + 3, o.y + 1); }
@@ -86,7 +103,18 @@ export const animalMethods = {
             break;
           }
           const dist = Math.hypot(o.x - a.x, o.y - a.y);
+          if (a.born !== undefined && o.action === 'reflect' && !o.walking) { // sits quietly beside him at the statue
+            const sx = o.x - 3, sy = o.y + 1.5; // at his feet on the statue side, clear of the lamp
+            if (Math.hypot(a.x - sx, a.y - sy) > 1.5) { this._goAnimal(a, sx, sy, 10, 'walk'); a.rest = 'sit'; }
+            else { a.state = 'sit'; a.face = -1; a.t = 1; }
+            break;
+          }
           if (dist > 14) { this._goAnimal(a, o.x - o.face * 4, o.y + 1.5, 20, 'run'); a.rest = 'sit'; break; }
+          if (a.t <= 0 && a.born !== undefined && Math.random() < 0.6 * (1 - a.stage / (PUP_STAGES - 1))) { // puppy energy, calming as he grows
+            if (Math.random() < 0.7) { this._goAnimal(a, o.x + rand(-14, 14), o.y + rand(-3, 6), 26, 'run'); a.rest = Math.random() < 0.3 ? 'lie' : 'idle'; } // zoomies (and a flop)
+            else { a.state = 'idle'; a.t = rand(0.6, 1.5); a.face = -a.face; } // spins round
+            break;
+          }
           if (a.t <= 0) {
             const r = Math.random();
             if (r < 0.35) { a.state = 'sit'; a.t = rand(3, 8); }
@@ -238,7 +266,7 @@ export const animalMethods = {
   _animalGeom(a) {
     if (a._geomFrame === this._frameNo && a._geom) return a._geom;
     a._geomFrame = this._frameNo;
-    const [pose, frame] = this._animalPose(a), spr = animalSprite(a.type, a.variant, pose, frame, !!a.holding);
+    const [pose, frame] = this._animalPose(a), spr = animalSprite(a.type, a.variant, pose, frame, !!a.holding, a.stage);
     const lift = a.type === 'bird' ? Math.round((a.alt || 0) * S) : (a.state === 'hop' && frame ? 2 : 0);
     const g = (a._geom ||= [null, 0, 0, false]);
     g[0] = spr.cv; g[1] = Math.round(a.x * S) - spr.ax; g[2] = Math.round(a.y * S) - spr.by - lift; g[3] = a.face < 0;

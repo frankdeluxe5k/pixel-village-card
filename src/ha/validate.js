@@ -17,6 +17,7 @@ export function validateConfig(config) {
     if (t.duration !== undefined && !(Number(t.duration) > 0)) throw new Error(`${at}.duration must be a number of minutes`);
   });
   if (config.villagers !== undefined && !(Number(config.villagers) >= 1)) throw new Error('villagers must be a number from 1 to 10');
+  if (config.puppy_born !== undefined && config.puppy_born !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(config.puppy_born).trim())) throw new Error('puppy_born must be a date like "2026-08-22"');
   if (config.fps !== undefined && !(Number(config.fps) > 0)) throw new Error('fps must be a number (2 to 30)');
   if (config.events !== undefined && typeof config.events !== 'boolean') throw new Error('events must be true or false');
   if (config.event_frequency !== undefined && !['rare', 'daily', 'often'].includes(config.event_frequency)) throw new Error('event_frequency must be rare, daily or often');

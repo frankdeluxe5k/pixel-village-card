@@ -55,7 +55,7 @@ time zone (your profile's "local" or "server" time zone setting is respected).
 
 Add the card and open its editor. Everything is on one screen:
 
-- **Village:** title, number of residents (1–10), visitors and animals on/off, status line, frame rate.
+- **Village:** title, number of residents (1–10), visitors and animals on/off, an optional growing puppy, status line, frame rate.
 - **Surroundings:** weather and sun entities, and an optional *mood helper* (see below).
 - **Daily routine:** when the village wakes, works, eats, gathers by the fire and goes to bed.
 - **Reactions:** tie things in your home to village moods. Each reaction is *"when this → condition →
@@ -243,6 +243,7 @@ The demo's Season menu previews each look.
 | `villagers` | `9` | Residents, 1–10 |
 | `visitors` | `true` | Visitors, the mail carrier and the party band |
 | `animals` | `true` | Dogs, cat, birds, rabbits and squirrels |
+| `puppy_born` | none | A date (`"2026-08-22"`). The handyman gets a tan puppy with a black muzzle and tail tip instead of his shepherd, and it grows up in real time from that date: floppy ears that stand up as it grows, plenty of zoomies while it's little, full size at about nine and a half months |
 | `weather_entity` | first `weather.*` | Set `false` to turn weather off. Every Home Assistant condition is drawn: sun, clear night, clouds, wind, fog, rain, pouring rain, lightning, thunderstorms, hail, snow and sleet. Heavy rain, hail and storms send workers indoors |
 | `sun_entity` | `sun.sun` | Drives dawn, day, dusk, night and the sun's position. Without it the clock decides. South of the equator (from your Home Assistant location) the sun's path and the seasons follow your hemisphere |
 | `mode_entity` | none | Mood helper (`input_select`, `select` or `input_text`) |

@@ -15,7 +15,7 @@ export const SCHEDULE_FIELDS = [
   ['dinner', 'Dinner'], ['evening', 'Evening by the fire'], ['sleep', 'Bedtime'],
 ];
 export const EDITOR_LABELS = {
-  title: 'Title', villagers: 'Residents', visitors: 'Visitors, mail carrier and party band', animals: 'Animals',
+  title: 'Title', villagers: 'Residents', visitors: 'Visitors, mail carrier and party band', animals: 'Animals', puppy_born: "Handyman's puppy: birthday (optional)",
   show_status: 'Show the status line', fps: 'Frames per second', events: 'Random events', event_frequency: 'How often',
   weather_entity: 'Weather', sun_entity: 'Sun', mode_entity: 'Mood helper (optional)',
   entity: 'When this', when: 'Condition', state: 'State', attribute: 'Attribute (optional)',
@@ -25,6 +25,7 @@ export const EDITOR_LABELS = {
 export const EDITOR_HELPERS = {
   villagers: 'People who live in the village (1–10).',
   fps: 'Lower saves a little power; 15 is smooth.',
+  puppy_born: "Gives the handyman a puppy that grows up in real time from this date, full size at about nine and a half months.",
   events: `Now and then a crew drops by: ${Object.values(EVENTS).map((E) => E.label.toLowerCase()).join(', ')}. A reaction can bring one on demand.`,
   weather_entity: 'Leave empty to use the first weather entity found.',
   mode_entity: 'An input_select / select whose state is a mood name (sleep, morning, work, meal, evening, party, movie, gaming, cozy, away). Anything else falls back to the schedule.',
